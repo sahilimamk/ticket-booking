@@ -1,8 +1,7 @@
 import express from "express";
 import type { Pool } from "pg";
-import { HttpError, sendApiError } from "./errors.ts";
-import { logIn, requireUser } from "./auth.ts";
-import { registerCustomer } from "./users.ts";
+import { authRoutes } from "./auth-routes.ts";
+import { sendApiError } from "./errors.ts";
 
 export function createApp(database?: Pool, secret = "") {
   const app = express();
@@ -12,20 +11,7 @@ export function createApp(database?: Pool, secret = "") {
   });
 
   app.use("/api", express.json({ limit: "16kb" }));
-  app.post("/api/auth/register", async (request, response) => {
-    if (!database) throw new HttpError(503, "DATABASE_UNAVAILABLE", "The database is unavailable.");
-    const user = await registerCustomer(database, request.body);
-    response.status(201).json({ user });
-  });
-
-  if (database && secret) {
-    app.post("/api/auth/login", async (request, response) => {
-      response.json(await logIn(database, secret, request.body));
-    });
-    app.get("/api/auth/me", requireUser(database, secret), (_request, response) => {
-      response.json({ user: response.locals.user });
-    });
-  }
+  if (database && secret) app.use("/api/auth", authRoutes(database, secret));
 
   app.use("/api", (_request, response) => {
     response.status(404).json({
