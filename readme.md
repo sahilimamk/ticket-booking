@@ -98,4 +98,4 @@ The verified suite includes 20 backend tests and 2 Chromium journeys. The backen
 
 ## AI usage
 
-ChatGPT assisted with development and testing. [Prompt notes](prompts.md).
+ChatGPT assisted with development and testing.
