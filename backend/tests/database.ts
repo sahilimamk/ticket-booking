@@ -8,7 +8,7 @@ import { migrate } from "../src/database.ts";
 
 export const testSecret = "test-only-secret-for-ticket-booking-1234567890";
 
-export async function testDatabase() {
+export async function testDatabase(runMigrations = true) {
   const connectionString = process.env.TEST_DATABASE_URL;
   assert.ok(connectionString, "Set TEST_DATABASE_URL to a test database in backend/.env");
 
@@ -23,7 +23,7 @@ export async function testDatabase() {
 
   try {
     await owner.query(`CREATE SCHEMA ${schema}`);
-    await migrate(database);
+    if (runMigrations) await migrate(database);
   } catch (error) {
     await close();
     throw error;
