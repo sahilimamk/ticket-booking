@@ -60,3 +60,21 @@ export async function startTestApp(t: TestContext) {
 
   return { database, request, setClock: (value: string) => { now = new Date(value); } };
 }
+
+export async function signIn(
+  request: Awaited<ReturnType<typeof startTestApp>>["request"],
+  email: string,
+) {
+  const account = { name: "Test account", email, password: "password-for-tests" };
+  const registered = await request<{ user: { id: string } }>("POST", "/api/auth/register", account);
+  assert.equal(registered.status, 201);
+  const login = await request<{ token: string }>("POST", "/api/auth/login", account);
+  assert.equal(login.status, 200);
+  return { id: registered.body.user.id, token: login.body.token };
+}
+
+export async function signInAdmin(app: Awaited<ReturnType<typeof startTestApp>>) {
+  const admin = await signIn(app.request, "admin@example.test");
+  await app.database.query('UPDATE "user" SET role = $1 WHERE id = $2', ["admin", admin.id]);
+  return admin.token;
+}
