@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { transaction } from "./database.ts";
 import { HttpError } from "./errors.ts";
 import { wholeNumber } from "./validation.ts";
@@ -63,6 +63,11 @@ function displayBooking(row: BookingRow, now: Date) {
   };
 }
 
+async function getBooking(connection: PoolClient, id: string, now: Date) {
+  const { rows } = await connection.query<BookingRow>(bookingDetails + " WHERE b.id = $1", [id]);
+  return displayBooking(rows[0], now);
+}
+
 export async function bookTickets(database: Pool, userId: string, eventId: string, body: unknown, clock: () => Date) {
   const tickets = wholeNumber((body as { tickets?: unknown })?.tickets, "Tickets", 1);
   return transaction(database, async (connection) => {
@@ -85,8 +90,7 @@ export async function bookTickets(database: Pool, userId: string, eventId: strin
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [userId, eventId, tickets, event.price_minor, total, now],
     );
-    const booking = await connection.query<BookingRow>(bookingDetails + " WHERE b.id = $1", [inserted.rows[0].id]);
-    return displayBooking(booking.rows[0], now);
+    return getBooking(connection, inserted.rows[0].id, now);
   });
 }
 
@@ -100,18 +104,16 @@ export async function listBookings(database: Pool, userId: string, now: Date) {
 
 export async function cancelBooking(database: Pool, userId: string, id: string, clock: () => Date) {
   return transaction(database, async (connection) => {
-    const selected = await connection.query<{ event_id: string }>(
-      "SELECT event_id FROM bookings WHERE id = $1 AND user_id = $2", [id, userId],
+    // Lock the event first, matching the lock order used when booking tickets.
+    const { rows } = await connection.query<{ event_id: string; starts_at: Date }>(
+      `SELECT b.event_id, e.starts_at FROM bookings b
+       JOIN event e ON e.id = b.event_id WHERE b.id = $1 AND b.user_id = $2
+       FOR UPDATE OF e`, [id, userId],
     );
-    const ownedBooking = selected.rows[0];
+    const ownedBooking = rows[0];
     if (!ownedBooking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Booking not found.");
-
-    // All changes to an event's seat count take its row lock first.
-    const { rows } = await connection.query<{ starts_at: Date }>(
-      "SELECT starts_at FROM event WHERE id = $1 FOR UPDATE", [ownedBooking.event_id],
-    );
     const now = clock();
-    if (rows[0].starts_at <= now) {
+    if (ownedBooking.starts_at <= now) {
       throw new HttpError(409, "EVENT_STARTED", "Bookings can only be cancelled before the event starts.");
     }
     const cancelled = await connection.query<{ ticket_count: number }>(
@@ -124,7 +126,6 @@ export async function cancelBooking(database: Pool, userId: string, id: string, 
     await connection.query("UPDATE event SET seats_available = seats_available + $2 WHERE id = $1", [
       ownedBooking.event_id, cancelled.rows[0].ticket_count,
     ]);
-    const booking = await connection.query<BookingRow>(bookingDetails + " WHERE b.id = $1", [id]);
-    return displayBooking(booking.rows[0], now);
+    return getBooking(connection, id, now);
   });
 }
