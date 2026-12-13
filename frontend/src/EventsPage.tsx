@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, categories, eventDate, formatPrice, ticketTotal, type EventDetails } from "./api";
 import { Modal } from "./Modal";
+import { useCurrentTime } from "./useCurrentTime";
 
 function BookEvent({ event, token, onClose, onBooked }: {
   event: EventDetails;
@@ -80,27 +81,20 @@ export function EventsPage({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [now, setNow] = useState(Date.now);
+  const [refresh, setRefresh] = useState(0);
+  const now = useCurrentTime();
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const loadEvents = useCallback(async (query: string) => {
+    const request = new AbortController();
+    const path = filter ? "/events/search?" + filter : "/events";
     setLoading(true);
     setError("");
-    try {
-      const path = query ? "/events/search?" + query : "/events";
-      setEvents((await api<{ events: EventDetails[] }>(path, { token })).events);
-    } catch (error) {
-      setError((error as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
-
-  useEffect(() => { void loadEvents(filter); }, [filter, loadEvents]);
+    api<{ events: EventDetails[] }>(path, { token, signal: request.signal })
+      .then(({ events }) => { if (!request.signal.aborted) setEvents(events); })
+      .catch((error: Error) => { if (!request.signal.aborted) setError(error.message); })
+      .finally(() => { if (!request.signal.aborted) setLoading(false); });
+    return () => request.abort();
+  }, [filter, refresh, token]);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -108,9 +102,8 @@ export function EventsPage({ token }: { token: string }) {
     for (const [name, value] of new FormData(event.currentTarget)) {
       if (String(value).trim()) params.set(name, String(value).trim());
     }
-    const query = params.toString();
-    if (query === filter) void loadEvents(query);
-    else setFilter(query);
+    setFilter(params.toString());
+    setRefresh((value) => value + 1);
   }
 
   return (
@@ -159,7 +152,7 @@ export function EventsPage({ token }: { token: string }) {
       {selected && <BookEvent event={selected} token={token} onClose={() => setSelected(undefined)} onBooked={() => {
         setSelected(undefined);
         setMessage("Your booking is confirmed. You can find it in My bookings.");
-        void loadEvents(filter);
+        setRefresh((value) => value + 1);
       }} />}
     </>
   );

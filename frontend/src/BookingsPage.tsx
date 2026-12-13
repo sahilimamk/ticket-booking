@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, eventDate, formatPrice, type Booking } from "./api";
 import { Modal } from "./Modal";
+import { useCurrentTime } from "./useCurrentTime";
 
 export function BookingsPage({ token }: { token: string }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -9,7 +10,7 @@ export function BookingsPage({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [cancelError, setCancelError] = useState("");
-  const [now, setNow] = useState(Date.now);
+  const now = useCurrentTime();
 
   useEffect(() => {
     let active = true;
@@ -19,11 +20,6 @@ export function BookingsPage({ token }: { token: string }) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   async function cancel(booking: Booking) {
     setBusy(true);

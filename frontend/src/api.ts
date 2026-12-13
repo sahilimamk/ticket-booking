@@ -25,9 +25,10 @@ export type Booking = {
   event: Pick<EventDetails, "id" | "code" | "name" | "venue" | "startsAt"> & { deleted: boolean };
 };
 
-export async function api<T>(path: string, options: { token?: string; method?: string; body?: unknown } = {}) {
+export async function api<T>(path: string, options: { token?: string; method?: string; body?: unknown; signal?: AbortSignal } = {}) {
   const response = await fetch("/api" + path, {
     method: options.method ?? "GET",
+    signal: options.signal,
     headers: {
       ...(options.token ? { Authorization: "Bearer " + options.token } : {}),
       ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
