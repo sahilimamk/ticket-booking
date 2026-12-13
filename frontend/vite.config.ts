@@ -5,6 +5,6 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwind()],
   server: {
-    proxy: { "/api": `http://localhost:${process.env.BACKEND_PORT ?? 3000}` },
+    proxy: { "/api": `http://127.0.0.1:${process.env.BACKEND_PORT ?? 3000}` },
   },
 });
