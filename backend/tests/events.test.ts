@@ -90,3 +90,17 @@ test("invalid event details and seat additions leave the stored event untouched"
   assert.equal((await request("PUT", "/api/events/9999999999999999999", { name: "New" }, admin)).status, 400);
   assert.equal((await request<EventList>("GET", "/api/events", undefined, admin)).body.events[0].seatsAvailable, 4);
 });
+
+test("admins can manage both upcoming and past events", async (t) => {
+  const app = await startTestApp(t);
+  const { request, setClock } = app;
+  const admin = await signInAdmin(app);
+  const customer = await signIn(request, "customer@example.test");
+  await request("POST", "/api/events", concert, admin);
+  setClock(concert.startsAt);
+  assert.equal((await request("GET", "/api/events/manage", undefined, customer.token)).status, 403);
+  const list = await request<EventList>("GET", "/api/events/manage", undefined, admin);
+  assert.equal(list.status, 200);
+  assert.deepEqual(list.body.events.map(({ code }) => code), [concert.code]);
+  assert.deepEqual((await request<EventList>("GET", "/api/events", undefined, admin)).body.events, []);
+});
