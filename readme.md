@@ -42,6 +42,14 @@ To give an existing account admin access, register it first and then run `npm --
 
 In separate terminals, run `npm --prefix backend run dev` and `npm --prefix frontend run dev`. Vite proxies API requests to port 3000. If you change the backend `PORT`, set `BACKEND_PORT` to the same value when starting Vite.
 
+## Deploy on Render
+
+Create a Blueprint from this repository’s `main` branch in the [Render dashboard](https://dashboard.render.com/). The Blueprint runs Express and React in one web service, connects it to Render PostgreSQL, and generates the server secrets. The database and web service run in the Singapore region.
+
+Customers can create an account on the deployed site. The hosted admin is `admin@example.test`, with an initial password generated in the service’s `RENDER_ADMIN_PASSWORD` environment variable. Use the local demo credentials only with a local database.
+
+The free PostgreSQL instance expires after 30 days. [Render free plan details](https://render.com/docs/free#free-postgres)
+
 ## REST API
 
 Send `Authorization: Bearer <token>` with protected requests. Login returns a token and a public user record. All timestamps use ISO 8601, and prices are in INR.

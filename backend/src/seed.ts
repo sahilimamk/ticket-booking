@@ -4,12 +4,19 @@ import { createEvent } from "./events.ts";
 import { hashPassword } from "./passwords.ts";
 
 const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("Set DATABASE_URL to a local demo database before running the seed.");
+if (!connectionString) throw new Error("Set DATABASE_URL before running the seed.");
 
-const accounts = [
-  { name: "Demo Admin", email: "admin@example.test", password: "AdminDemo123!", role: "admin" },
-  { name: "Demo Customer", email: "customer@example.test", password: "CustomerDemo123!", role: "customer" },
-];
+const hosted = process.argv.includes("--hosted");
+const adminPassword = hosted ? process.env.RENDER_ADMIN_PASSWORD ?? "" : "AdminDemo123!";
+if (hosted && adminPassword.length < 32) {
+  throw new Error("Set RENDER_ADMIN_PASSWORD to at least 32 characters.");
+}
+
+const adminAccount = { name: "Demo Admin", email: "admin@example.test", password: adminPassword, role: "admin" };
+const customerAccount = {
+  name: "Demo Customer", email: "customer@example.test", password: "CustomerDemo123!", role: "customer",
+};
+const accounts = hosted ? [adminAccount] : [adminAccount, customerAccount];
 const events = [
   { code: "ROOFTOP-JAZZ", name: "Rooftop Jazz Sessions", venue: "The Terrace, Bengaluru", category: "concert", price: 1250, seatsAvailable: 42, daysAway: 4 },
   { code: "BUILD-IN-PUBLIC", name: "Build in Public", venue: "Civic Studio, Bengaluru", category: "conference", price: 500, seatsAvailable: 65, daysAway: 9 },
@@ -38,7 +45,7 @@ try {
       if (!(error instanceof HttpError) || error.code !== "EVENT_CODE_TAKEN") throw error;
     }
   }
-  console.log("Demo accounts and events are ready.");
+  console.log(hosted ? "Hosted admin and demo events are ready." : "Demo accounts and events are ready.");
 } finally {
   await database.end();
 }
