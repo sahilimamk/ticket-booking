@@ -69,7 +69,7 @@ Errors use `{"error":{"code":"EVENT_CODE_TAKEN","message":"That event code is al
 ## Code and data
 
 - `backend/src/` contains Express routes, authentication, event management, and booking logic. PostgreSQL migrations are in `backend/migrations/`.
-- `frontend/src/` contains the React and Tailwind pages. Sign-in state stays in the current browser tab.
+- `frontend/src/` contains the React and Tailwind pages. Sign-in state stays in the current browser tab. The hero image was reused from an existing project asset.
 - Bookings lock the event row while checking inventory and writing the record. Cancellation takes the same lock and returns seats only when a booking changes from confirmed to cancelled.
 - PostgreSQL stores money in minor units. Booking totals are captured at checkout and returned as exact decimal strings.
 - Event deletion hides the event while preserving its booking history. Existing bookings from the original schema keep their records, with prices shown as unavailable when the original record had no saved price.
@@ -90,4 +90,4 @@ The verified suite includes 20 backend tests and 2 Chromium journeys. The backen
 
 ## AI usage
 
-ChatGPT helped write and verify the implementation and tests after the initial repository, PostgreSQL schema, and Express scaffold. Assisted commits carry a co-author trailer. The prompt notes are in [prompts.md](prompts.md). The hero image was reused from an existing project asset.
+ChatGPT assisted with development and testing. [Prompt notes](prompts.md).
