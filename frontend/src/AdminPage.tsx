@@ -13,6 +13,26 @@ function localInputDate(timestamp: string) {
   return local.toISOString().slice(0, 16);
 }
 
+function EventFields({ event, startDate }: { event?: EventDetails; startDate: string }) {
+  return (
+    <>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label>Event code<input name="code" required maxLength={40} defaultValue={event?.code} placeholder="e.g. RIVER-JAZZ" /></label>
+      <label>Category<select name="category" required defaultValue={event?.category ?? "concert"}>
+        {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+      </select></label>
+    </div>
+    <label>Event name<input name="name" required maxLength={120} defaultValue={event?.name} /></label>
+    <label>Venue<input name="venue" required maxLength={120} defaultValue={event?.venue} /></label>
+    <label>Start date and time<input type="datetime-local" name="startsAt" required defaultValue={startDate} /></label>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label>Ticket price<input type="number" name="price" required min={0} max={10000000} step=".01" defaultValue={event?.price} /></label>
+      {!event && <label>Seats available<input type="number" name="seatsAvailable" required min={0} max={1000000000} step={1} /></label>}
+    </div>
+    </>
+  );
+}
+
 function AdminDialog({ action, token, onClose, onSave }: {
   action: Action;
   token: string;
@@ -60,28 +80,17 @@ function AdminDialog({ action, token, onClose, onSave }: {
     }
   }
 
-  const title = action.kind === "form" ? event ? "Edit event" : "Add event"
-    : action.kind === "seats" ? "Add seats" : "Delete event";
-  const buttonText = action.kind === "form" ? "Save event" : action.kind === "seats" ? "Confirm seats" : "Confirm deletion";
+  const labels = {
+    form: { title: event ? "Edit event" : "Add event", confirm: "Save event" },
+    seats: { title: "Add seats", confirm: "Confirm seats" },
+    delete: { title: "Delete event", confirm: "Confirm deletion" },
+  };
+  const { title, confirm } = labels[action.kind];
 
   return (
     <Modal title={title} onClose={onClose} busy={busy}>
       <form className="grid gap-4" onSubmit={submit}>
-        {action.kind === "form" && <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label>Event code<input name="code" required maxLength={40} defaultValue={event?.code} placeholder="e.g. RIVER-JAZZ" /></label>
-            <label>Category<select name="category" required defaultValue={event?.category ?? "concert"}>
-              {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-            </select></label>
-          </div>
-          <label>Event name<input name="name" required maxLength={120} defaultValue={event?.name} /></label>
-          <label>Venue<input name="venue" required maxLength={120} defaultValue={event?.venue} /></label>
-          <label>Start date and time<input type="datetime-local" name="startsAt" required defaultValue={initialDate} /></label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label>Ticket price<input type="number" name="price" required min={0} max={10000000} step=".01" defaultValue={event?.price} /></label>
-            {!event && <label>Seats available<input type="number" name="seatsAvailable" required min={0} max={1000000000} step={1} /></label>}
-          </div>
-        </>}
+        {action.kind === "form" && <EventFields event={event} startDate={initialDate} />}
         {action.kind === "seats" && <>
           <p className="text-muted">{action.event.name} currently has {action.event.seatsAvailable} seats available.</p>
           <label>Seats to add<input type="number" name="seats" required min={1} max={1000000000} step={1} /></label>
@@ -91,7 +100,7 @@ function AdminDialog({ action, token, onClose, onSave }: {
         <div className="flex flex-wrap justify-end gap-2">
           <button className="button secondary" type="button" disabled={busy} onClick={onClose}>Close</button>
           <button className={action.kind === "delete" ? "button danger" : "button primary"} disabled={busy}>
-            {busy ? "Saving…" : buttonText}
+            {busy ? "Saving…" : confirm}
           </button>
         </div>
       </form>
