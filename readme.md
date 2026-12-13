@@ -16,6 +16,10 @@ npm run dev
 
 To run the compiled server, use `npm run build` followed by `npm start`.
 
+Run the HTTP tests with `npm test` from `backend/`. They start the app on an available local port and require no database.
+
+Add new API routes in `backend/src/app.ts` above the JSON 404 fallback. `backend/src/server.ts` starts the app using the configured port.
+
 ## Database setup
 
 Run these commands from the repository root to initialize PostgreSQL.
