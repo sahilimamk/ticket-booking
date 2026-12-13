@@ -1,20 +1,18 @@
-BEGIN;
-
-CREATE TABLE "user" (
+CREATE TABLE IF NOT EXISTS "user" (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name text NOT NULL,
     email text NOT NULL UNIQUE,
     role text NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin'))
 );
 
-CREATE TABLE event (
+CREATE TABLE IF NOT EXISTS event (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title text NOT NULL,
     starts_at timestamptz NOT NULL,
     capacity integer NOT NULL CHECK (capacity > 0)
 );
 
-CREATE TABLE bookings (
+CREATE TABLE IF NOT EXISTS bookings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id bigint NOT NULL REFERENCES "user" (id),
     event_id bigint NOT NULL REFERENCES event (id),
@@ -22,7 +20,5 @@ CREATE TABLE bookings (
     booked_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX bookings_user_id_idx ON bookings (user_id);
-CREATE INDEX bookings_event_id_idx ON bookings (event_id);
-
-COMMIT;
+CREATE INDEX IF NOT EXISTS bookings_user_id_idx ON bookings (user_id);
+CREATE INDEX IF NOT EXISTS bookings_event_id_idx ON bookings (event_id);

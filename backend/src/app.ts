@@ -1,6 +1,7 @@
 import express from "express";
+import type { Pool } from "pg";
 
-export function createApp() {
+export function createApp(_database?: Pool) {
   const app = express();
 
   app.get("/health", (_request, response) => {
