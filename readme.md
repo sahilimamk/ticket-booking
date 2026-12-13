@@ -1,32 +1,93 @@
 # Ticket Booking
 
-`backend/` holds the server code. `frontend/` holds the user interface.
+Browse upcoming events, reserve tickets, and manage bookings. Admins can add and edit events, remove listings, and increase capacity.
 
-## Backend setup
+![The event dashboard with date, venue, category, and price filters](screenshots/events.png)
 
-The backend uses Node.js 24.12 or newer, Express 5, and TypeScript.
+[Reserve tickets](screenshots/reserve-tickets.png) · [My bookings](screenshots/my-bookings.png) · [Admin dashboard](screenshots/admin.png) · [Mobile layout](screenshots/mobile.png)
 
-```sh
-cd backend
-npm ci
-npm run dev
-```
+## Run locally
 
-`GET http://localhost:3000/health` returns `{"status":"ok"}`. Set `PORT` to use a different port.
-
-To run the compiled server, use `npm run build` followed by `npm start`.
-
-Run the HTTP tests with `npm test` from `backend/`. They start the app on an available local port and require no database.
-
-Add new API routes in `backend/src/app.ts` above the JSON 404 fallback. `backend/src/server.ts` starts the app using the configured port.
-
-## Database setup
-
-Run these commands from the repository root to initialize PostgreSQL.
+You’ll need Node.js 24.12 or newer and a running PostgreSQL instance. Run the commands from the repository root.
 
 ```sh
 createdb ticket_booking
-psql -v ON_ERROR_STOP=1 -d ticket_booking -f backend/schema.sql
+createdb ticket_booking_test
+cp backend/.env.example backend/.env
+node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ```
 
-The schema creates `"user"`, `event`, and `bookings`. Each user has a `customer` or `admin` role, with `customer` as the default. Each booking links one user to one event.
+Set `JWT_SECRET` in `backend/.env` to the generated value. Update `DATABASE_URL` and `TEST_DATABASE_URL` with your PostgreSQL username, password, host, and port as needed. The testing database user needs permission to create schemas.
+
+```sh
+npm --prefix backend ci
+npm --prefix frontend ci
+npm --prefix backend run migrate
+npm --prefix backend run seed
+npm --prefix frontend run build
+npm --prefix backend run build
+npm --prefix backend start
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Express serves the compiled React app and the REST API from the same address. The seed adds sample events and the following accounts to your local database. You can skip it to start with an empty catalogue.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Customer | `customer@example.test` | `CustomerDemo123!` |
+| Admin | `admin@example.test` | `AdminDemo123!` |
+
+To give an existing account admin access, register it first and then run `npm --prefix backend run make-admin -- email@example.com`.
+
+### Work on the frontend
+
+In separate terminals, run `npm --prefix backend run dev` and `npm --prefix frontend run dev`. Vite proxies API requests to port 3000. If you change the backend `PORT`, set `BACKEND_PORT` to the same value when starting Vite.
+
+## REST API
+
+Send `Authorization: Bearer <token>` with protected requests. Login returns a token and a public user record. All timestamps use ISO 8601, and prices are in INR.
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | Public | Create a customer with `name`, `email`, and `password` |
+| POST | `/api/auth/login` | Public | Sign in with `email` and `password` |
+| GET | `/api/auth/me` | Signed in | Get the current user |
+| GET | `/api/events` | Signed in | List upcoming events |
+| GET | `/api/events/search` | Signed in | Filter upcoming events |
+| GET | `/api/events/manage` | Admin | List events for administration, including started events |
+| POST | `/api/events` | Admin | Create an event |
+| PUT | `/api/events/:id` | Admin | Update supplied event fields |
+| DELETE | `/api/events/:id` | Admin | Remove an event from the catalogue |
+| POST | `/api/events/:id/add-seats` | Admin | Add seats with `{"seats": 50}` |
+| POST | `/api/events/:id/book` | Signed in | Book seats with `{"tickets": 2}` |
+| GET | `/api/bookings/me` | Signed in | List the current user’s bookings |
+| POST | `/api/bookings/:id/cancel` | Booking owner | Cancel before the event starts |
+
+Event fields are `code`, `name`, `venue`, `category`, `startsAt`, `price`, and `seatsAvailable`. Supported categories are `concert`, `conference`, `sports`, and `theatre`. Search accepts `q`, `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice`, and `maxPrice`. Date-only filters cover whole UTC days. Price bounds are inclusive.
+
+Errors use `{"error":{"code":"EVENT_CODE_TAKEN","message":"That event code is already in use."}}`. A 400 means invalid input, 401 means authentication failed, 403 means access is forbidden, 404 means the record is unavailable to the caller, and 409 means a business rule prevented the change.
+
+## Code and data
+
+- `backend/src/` contains Express routes, authentication, event management, and booking logic. PostgreSQL migrations are in `backend/migrations/`.
+- `frontend/src/` contains the React and Tailwind pages. Sign-in state stays in the current browser tab.
+- Bookings lock the event row while checking inventory and writing the record. Cancellation takes the same lock and returns seats only when a booking changes from confirmed to cancelled.
+- PostgreSQL stores money in minor units. Booking totals are captured at checkout and returned as exact decimal strings.
+- Event deletion hides the event while preserving its booking history. Existing bookings from the original schema keep their records, with prices shown as unavailable when the original record had no saved price.
+
+## Tests
+
+```sh
+npm --prefix backend test
+npm --prefix backend run test:coverage
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+You can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The browser tests start an isolated API against the test database and serve a fresh frontend build.
+
+The verified suite includes 20 backend tests and 2 Chromium journeys. The backend coverage command reported 95.15% line coverage. The tests cover concurrent booking and cancellation, exact start-time boundaries, unique event codes, role checks, migrations, and transaction rollback. See the Git history for the Red, Green, and Refactor commits.
+
+## AI usage
+
+ChatGPT helped write and verify the implementation and tests after the initial repository, PostgreSQL schema, and Express scaffold. Assisted commits carry a co-author trailer. The prompt notes are in [prompts.md](prompts.md). The hero image was reused from an existing project asset.
