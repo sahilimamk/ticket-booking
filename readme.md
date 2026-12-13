@@ -2,6 +2,20 @@
 
 `backend/` holds the server code. `frontend/` holds the user interface.
 
+## Backend setup
+
+The backend uses Node.js 24.12 or newer, Express 5, and TypeScript.
+
+```sh
+cd backend
+npm ci
+npm run dev
+```
+
+`GET http://localhost:3000/health` returns `{"status":"ok"}`. Set `PORT` to use a different port.
+
+To run the compiled server, use `npm run build` followed by `npm start`.
+
 ## Database setup
 
 Run these commands from the repository root to initialize PostgreSQL.
