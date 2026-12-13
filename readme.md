@@ -1,8 +1,8 @@
-# Ticket Booking
+# Showline Ticket Booking
 
-Browse upcoming events, reserve tickets, and manage bookings. Admins can add and edit events, remove listings, and increase capacity.
+Browse sample events as a guest, then sign in for live availability and ticket booking. [Open the hosted app](https://ticket-booking-pxl6.onrender.com/). Admins can add and edit events, remove listings, and increase capacity.
 
-![The event dashboard with date, venue, category, and price filters](screenshots/events.png)
+![Showline’s homepage with a concert hero, category filters, and illustrated event cards](screenshots/events.png)
 
 [Reserve tickets](screenshots/reserve-tickets.png) · [My bookings](screenshots/my-bookings.png) · [Admin dashboard](screenshots/admin.png) · [Mobile layout](screenshots/mobile.png)
 
@@ -70,14 +70,14 @@ Send `Authorization: Bearer <token>` with protected requests. Login returns a to
 | GET | `/api/bookings/me` | Signed in | List the current user’s bookings |
 | POST | `/api/bookings/:id/cancel` | Booking owner | Cancel before the event starts |
 
-Event fields are `code`, `name`, `venue`, `category`, `startsAt`, `price`, and `seatsAvailable`. Supported categories are `concert`, `conference`, `sports`, and `theatre`. Search accepts `q`, `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice`, and `maxPrice`. Date-only filters cover whole UTC days. Price bounds are inclusive.
+Event fields are `code`, `name`, `venue`, `category`, `startsAt`, `price`, and `seatsAvailable`. Supported categories are `concert`, `conference`, `sports`, `theatre`, and `comedy`. Search accepts `q`, `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice`, and `maxPrice`. Date-only filters cover whole UTC days. Price bounds are inclusive.
 
 Errors use `{"error":{"code":"EVENT_CODE_TAKEN","message":"That event code is already in use."}}`. A 400 means invalid input, 401 means authentication failed, 403 means access is forbidden, 404 means the record is unavailable to the caller, and 409 means a business rule prevented the change.
 
 ## Code and data
 
 - `backend/src/` contains Express routes, authentication, event management, and booking logic. PostgreSQL migrations are in `backend/migrations/`.
-- `frontend/src/` contains the React and Tailwind pages. Sign-in state stays in the current browser tab. The hero image was reused from an existing project asset.
+- `frontend/src/` contains the React and Tailwind pages. Sign-in state stays in the current browser tab. The catalog reuses the Showline artwork. [Image credits](frontend/public/art/credits.md).
 - Bookings lock the event row while checking inventory and writing the record. Cancellation takes the same lock and returns seats only when a booking changes from confirmed to cancelled.
 - PostgreSQL stores money in minor units. Booking totals are captured at checkout and returned as exact decimal strings.
 - Event deletion hides the event while preserving its booking history. Existing bookings from the original schema keep their records, with prices shown as unavailable when the original record had no saved price.
@@ -94,7 +94,7 @@ npm run test:e2e
 
 You can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The browser tests start an isolated API against the test database and serve a fresh frontend build.
 
-The verified suite includes 20 backend tests and 2 Chromium journeys. The backend coverage command reported 95.15% line coverage. The tests cover concurrent booking and cancellation, exact start-time boundaries, unique event codes, role checks, migrations, and transaction rollback. See the Git history for the Red, Green, and Refactor commits.
+The verified suite includes 21 backend tests and 3 Chromium journeys. The backend coverage command reported 95.16% line coverage. The tests cover concurrent booking and cancellation, exact start-time boundaries, unique event codes, role checks, migrations, and transaction rollback. See the Git history for the Red, Green, and Refactor commits.
 
 ## AI usage
 
