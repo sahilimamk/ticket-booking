@@ -1,9 +1,6 @@
-import { randomBytes, scrypt } from "node:crypto";
-import { promisify } from "node:util";
 import type { Pool } from "pg";
 import { HttpError } from "./errors.ts";
-
-const deriveKey = promisify(scrypt);
+import { hashPassword } from "./passwords.ts";
 
 export type User = { id: string; name: string; email: string; role: "customer" | "admin" };
 
@@ -23,9 +20,7 @@ export async function registerCustomer(database: Pool, body: unknown) {
     throw new HttpError(400, "INVALID_PASSWORD", "Use a password of 8–128 characters.");
   }
 
-  const salt = randomBytes(16).toString("hex");
-  const key = (await deriveKey(password, salt, 64)) as Buffer;
-  const hash = salt + ":" + key.toString("hex");
+  const hash = await hashPassword(password);
   const { rows } = await database.query<User>(
     `INSERT INTO "user" (name, email, password_hash)
      VALUES ($1, $2, $3) ON CONFLICT DO NOTHING
