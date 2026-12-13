@@ -44,7 +44,7 @@ In separate terminals, run `npm --prefix backend run dev` and `npm --prefix fron
 
 ## Deploy on Render
 
-Create a Blueprint from this repository’s `main` branch in the [Render dashboard](https://dashboard.render.com/). The Blueprint runs Express and React in one web service, connects it to Render PostgreSQL, and generates the server secrets. The database and web service run in the Singapore region.
+Create a Blueprint from this repository’s `main` branch in the [Render dashboard](https://dashboard.render.com/). The Blueprint runs Express and React in one web service and generates the server secrets. When it asks for `DATABASE_URL`, paste the internal connection string of your existing free Render PostgreSQL instance. The service runs in the Singapore region; if your PostgreSQL instance lives in another region, use its external connection string instead, or move the service to the same region.
 
 Customers can create an account on the deployed site. The hosted admin is `admin@example.test`, with an initial password generated in the service’s `RENDER_ADMIN_PASSWORD` environment variable. Use the local demo credentials only with a local database.
 
