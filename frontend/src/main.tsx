@@ -1,4 +1,7 @@
 import { createRoot } from "react-dom/client";
+import { App } from "./App";
 import "./styles.css";
 
-createRoot(document.getElementById("root")!).render(<h1>Ticket Booking</h1>);
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing React root");
+createRoot(root).render(<App />);

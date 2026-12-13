@@ -1,1 +1,56 @@
 @import "tailwindcss";
+
+@theme {
+  --color-ink: #23142c;
+  --color-paper: #faf7fb;
+  --color-line: #e5dce9;
+  --color-muted: #665970;
+  --color-accent: #582273;
+  --color-lavender-100: #f0e3f8;
+}
+
+@layer base {
+  body { @apply bg-paper text-ink antialiased; }
+  button:not(:disabled) { @apply cursor-pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  label { @apply grid min-w-0 gap-1.5 text-sm font-medium; }
+  input, select { @apply w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink; }
+  input::placeholder { @apply text-muted; }
+  dialog {
+    @apply fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-6 text-ink shadow-xl;
+  }
+  dialog::backdrop { background: #1e1023a6; }
+}
+
+@layer components {
+  .shell { @apply mx-auto max-w-6xl px-4 sm:px-7; }
+  .display {
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+  }
+  .button { @apply inline-flex min-h-10 items-center justify-center rounded-lg border border-transparent px-3.5 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50; }
+  .primary { @apply bg-accent text-white enabled:hover:bg-[#401752]; }
+  .secondary { @apply border-line bg-white text-ink enabled:hover:bg-lavender-100; }
+  .danger { @apply bg-red-800 text-white enabled:hover:bg-red-900; }
+  .nav-item { @apply rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:bg-paper; }
+  .nav-item[aria-current="page"] { @apply bg-lavender-100 text-accent; }
+  .error { @apply rounded-lg bg-red-50 p-3 text-sm font-medium text-red-900; }
+  .success { @apply rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-900; }
+  .empty { @apply rounded-2xl border border-dashed border-line bg-white p-6 text-muted; }
+  .status { @apply rounded-full px-3 py-1 text-xs font-semibold; }
+  .confirmed { @apply bg-emerald-100 text-emerald-900; }
+  .cancelled { @apply bg-gray-100 text-gray-700; }
+  .events-hero, .auth-photo {
+    background-color: #25112e;
+    background-image: linear-gradient(90deg, #25112eee, #25112e20), url("/event-hero.webp");
+    background-size: cover;
+    background-position: center;
+  }
+  .auth-photo {
+    background-image: linear-gradient(0deg, #25112eee, #25112e15), url("/event-hero.webp");
+    background-position: 72% center;
+  }
+}
