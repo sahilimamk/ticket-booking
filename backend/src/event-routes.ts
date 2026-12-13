@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Pool } from "pg";
 import { requireAdmin, requireUser } from "./auth.ts";
+import { bookTickets } from "./bookings.ts";
 import { addSeats, createEvent, deleteEvent, findUpcomingEvents, updateEvent } from "./events.ts";
 import { readId } from "./validation.ts";
 
@@ -27,6 +28,10 @@ export function eventRoutes(database: Pool, secret: string, clock: () => Date) {
   });
   routes.post("/:id/add-seats", requireAdmin, async (request, response) => {
     response.json({ event: await addSeats(database, readId(request.params.id), request.body) });
+  });
+  routes.post("/:id/book", async (request, response) => {
+    const booking = await bookTickets(database, response.locals.user.id, readId(request.params.id), request.body, clock);
+    response.status(201).json({ booking });
   });
   return routes;
 }

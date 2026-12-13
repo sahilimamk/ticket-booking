@@ -1,6 +1,7 @@
 import express from "express";
 import type { Pool } from "pg";
 import { authRoutes } from "./auth-routes.ts";
+import { bookingRoutes } from "./booking-routes.ts";
 import { sendApiError } from "./errors.ts";
 import { eventRoutes } from "./event-routes.ts";
 
@@ -15,6 +16,7 @@ export function createApp(database?: Pool, secret = "", clock = () => new Date()
   if (database && secret) {
     app.use("/api/auth", authRoutes(database, secret));
     app.use("/api/events", eventRoutes(database, secret, clock));
+    app.use("/api/bookings", bookingRoutes(database, secret, clock));
   }
 
   app.use("/api", (_request, response) => {
