@@ -93,7 +93,7 @@ function saveEvent(data: DemoData, input: Partial<EventDetails>, current?: DemoE
   return { event };
 }
 
-function bookingView(booking: DemoBooking, event: DemoEvent, now: number): DemoBooking {
+function bookingView(booking: DemoBooking, event: Booking["event"], now: number): DemoBooking {
   const { id, code, name, venue, category, startsAt, deleted } = event;
   return {
     ...booking,
@@ -146,20 +146,24 @@ export function demoRequest(path: string, method: string, body: unknown, user: U
     if (method === "POST" && action === "book") return reserve(data, event, user, seats(input.tickets, 1), now);
 
     checkOrganizer(user);
-    if (method === "PUT") return saveEvent(data, input, event);
-    if (method === "DELETE") event.deleted = true;
+    if (method === "PUT" && !action) return saveEvent(data, input, event);
+    if (method === "DELETE" && !action) {
+      event.deleted = true;
+      saveDemo(data);
+      return;
+    }
     if (method === "POST" && action === "add-seats") {
       event.seatsAvailable = seats(event.seatsAvailable + seats(input.seats, 1), 1);
+      saveDemo(data);
+      return { event };
     }
-    saveDemo(data);
-    return { event };
   }
 
   const owned = data.bookings.filter((booking) => booking.userId === user.id);
   if (method === "GET" && resource === "bookings" && id === "me") {
     return { bookings: owned.map((booking) => {
       const event = data.events.find((item) => item.id === booking.event.id) ?? booking.event;
-      return bookingView(booking, event as DemoEvent, now);
+      return bookingView(booking, event, now);
     }) };
   }
   if (method === "POST" && resource === "bookings" && action === "cancel") {

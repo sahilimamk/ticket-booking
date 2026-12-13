@@ -6,6 +6,10 @@ Browse sample events as a guest, then sign in for live availability and ticket b
 
 [Reserve tickets](screenshots/reserve-tickets.png) · [My bookings](screenshots/my-bookings.png) · [Admin dashboard](screenshots/admin.png) · [Mobile layout](screenshots/mobile.png)
 
+## Try the demo
+
+Open **Sign in** and select **Demo guest** to book and cancel sample tickets or **Demo organizer** to manage sample events. Demo changes are stored in the current browser tab.
+
 ## Run locally
 
 You’ll need Node.js 24.12 or newer and a running PostgreSQL instance. Run the commands from the repository root.
@@ -94,7 +98,7 @@ npm run test:e2e
 
 You can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The browser tests start an isolated API against the test database and serve a fresh frontend build.
 
-The verified suite includes 21 backend tests and 3 Chromium journeys. The backend coverage command reported 95.16% line coverage. The tests cover concurrent booking and cancellation, exact start-time boundaries, unique event codes, role checks, migrations, and transaction rollback. See the Git history for the Red, Green, and Refactor commits.
+The verified suite includes 21 backend tests and 5 Chromium journeys. The backend coverage command reported 95.16% line coverage. The tests cover concurrent booking and cancellation, exact start-time boundaries, unique event codes, role checks, migrations, and transaction rollback. See the Git history for the Red, Green, and Refactor commits.
 
 ## AI usage
 
