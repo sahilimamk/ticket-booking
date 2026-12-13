@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 import { HttpError } from "./errors.ts";
 import { checkPassword } from "./passwords.ts";
 import type { User } from "./users.ts";
+import { isId } from "./validation.ts";
 
 const tokenScope = "ticket-booking";
 
@@ -46,7 +47,7 @@ export function requireUser(database: Pool, secret: string): RequestHandler {
     } catch {
       throw unauthorized;
     }
-    if (!id || !/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) throw unauthorized;
+    if (!isId(id)) throw unauthorized;
 
     const { rows } = await database.query<User>('SELECT id, name, email, role FROM "user" WHERE id = $1', [id]);
     if (!rows[0]) throw unauthorized;

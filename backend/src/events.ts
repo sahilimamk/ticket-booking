@@ -157,10 +157,15 @@ export async function findUpcomingEvents(database: Pool, now: Date, input: Recor
   const isDateOnly = (value: unknown) => typeof value === "string" && value.length === 10;
   const from = input.dateFrom === undefined ? undefined : isoDate(input.dateFrom, "Start date", isDateOnly(input.dateFrom));
   const to = input.dateTo === undefined ? undefined : isoDate(input.dateTo, "End date", isDateOnly(input.dateTo));
-  if (to && isDateOnly(input.dateTo)) to.setUTCHours(23, 59, 59, 999);
-  if (from && to && from > to) throw invalidInput("Start date must be on or before end date.");
+  if (to && isDateOnly(input.dateTo)) {
+    to.setUTCDate(to.getUTCDate() + 1);
+    if (from && from >= to) throw invalidInput("Start date must be on or before end date.");
+    filter("starts_at < ?", to);
+  } else if (to) {
+    if (from && from > to) throw invalidInput("Start date must be on or before end date.");
+    filter("starts_at <= ?", to);
+  }
   if (from) filter("starts_at >= ?", from);
-  if (to) filter("starts_at <= ?", to);
 
   const min = input.minPrice === undefined ? undefined : moneyInMinorUnits(input.minPrice, "Minimum price");
   const max = input.maxPrice === undefined ? undefined : moneyInMinorUnits(input.maxPrice, "Maximum price");
