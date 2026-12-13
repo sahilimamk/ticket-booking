@@ -104,3 +104,16 @@ test("admins can manage both upcoming and past events", async (t) => {
   assert.deepEqual(list.body.events.map(({ code }) => code), [concert.code]);
   assert.deepEqual((await request<EventList>("GET", "/api/events", undefined, admin)).body.events, []);
 });
+
+test("admins can add a comedy event and customers can filter for it", async (t) => {
+  const app = await startTestApp(t);
+  const admin = await signInAdmin(app);
+  const customer = await signIn(app.request, "customer@example.test");
+  const comedy = { ...concert, code: "COMEDY", name: "Late Show Comedy", category: "comedy" };
+  assert.equal((await app.request("POST", "/api/events", concert, admin)).status, 201);
+  assert.equal((await app.request("POST", "/api/events", comedy, admin)).status, 201);
+
+  const result = await app.request<EventList>("GET", "/api/events/search?category=comedy", undefined, customer.token);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.events.map(({ name }) => name), ["Late Show Comedy"]);
+});
