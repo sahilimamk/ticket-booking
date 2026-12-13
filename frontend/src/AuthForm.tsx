@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, type Session } from "./api";
+import { startDemo } from "./demo";
 import { Modal } from "./Modal";
 import { Feedback, Field } from "./ui";
 
@@ -51,5 +52,12 @@ export function AuthForm({ mode, onSignIn, onSwitch, onClose }: {
         {register ? "Sign in" : "Create an account"}
       </button>
     </p>
+    {!register && <div className="demo-actions">
+      <p>Try the demo</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="button secondary flex-1" disabled={busy} onClick={() => onSignIn(startDemo("guest"))}>Demo guest</button>
+        <button type="button" className="button secondary flex-1" disabled={busy} onClick={() => onSignIn(startDemo("organizer"))}>Demo organizer</button>
+      </div>
+    </div>}
   </Modal>;
 }

@@ -1,3 +1,5 @@
+import { demoRequest, demoSession } from "./demo";
+
 export const categories = ["concert", "sports", "theatre", "conference", "comedy"] as const;
 export type Category = typeof categories[number];
 
@@ -26,6 +28,9 @@ export type Booking = {
 };
 
 export async function api<T>(path: string, options: { token?: string; method?: string; body?: unknown; signal?: AbortSignal } = {}) {
+  const demo = demoSession(options.token);
+  if (demo) return demoRequest(path, options.method ?? "GET", options.body, demo.user) as T;
+
   const response = await fetch("/api" + path, {
     method: options.method ?? "GET",
     signal: options.signal,

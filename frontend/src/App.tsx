@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { api, type Session, type User } from "./api";
 import { AdminPage } from "./AdminPage";
 import { AuthForm, type AuthMode } from "./AuthForm";
+import { demoSession } from "./demo";
 import { BookingsPage } from "./BookingsPage";
 import { EventsPage } from "./EventsPage";
 import { Empty, Icon } from "./ui";
@@ -97,6 +98,9 @@ export function App() {
         </>}
       </div>
     </div></header>
+    {demoSession(token) && <aside className="demo-strip">
+      <div className="shell"><strong>Demo mode</strong><span>Changes stay in this browser tab.</span></div>
+    </aside>}
     <main className="shell body-main" id="main" tabIndex={-1}>
       {token && !user ? <p className="empty mt-6" role="status">Checking your session…</p>
         : page === "events" ? <EventsPage key={user?.id ?? "guest"} token={token} onSignIn={() => setAuthMode("login")} />

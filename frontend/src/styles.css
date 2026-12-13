@@ -135,6 +135,10 @@ dialog::backdrop { background: #0d1c25a3; backdrop-filter: blur(3px); }
 .field select { text-transform: capitalize; }
 .mode-switch { text-align: center; margin-top: 12px; font-size: .9rem; }
 .mode-switch button { color: var(--brand); }
+.demo-actions { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); }
+.demo-actions p { color: var(--muted); font-weight: 740; font-size: .85rem; margin-bottom: 6px; }
+.demo-strip { background: var(--light-brand); color: var(--brand); font-size: .85rem; }
+.demo-strip .shell { display: flex; flex-wrap: wrap; gap: 4px 10px; padding-block: 7px; }
 .summary { background: #f4f6f2; padding: 12px; border-radius: 8px; }
 .summary strong { font-size: 1.13rem; }
 .checkout-row { display: flex; justify-content: space-between; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--line); }
