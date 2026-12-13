@@ -1,0 +1,32 @@
+import { Router } from "express";
+import type { Pool } from "pg";
+import { requireAdmin, requireUser } from "./auth.ts";
+import { addSeats, createEvent, deleteEvent, findUpcomingEvents, updateEvent } from "./events.ts";
+import { readId } from "./validation.ts";
+
+export function eventRoutes(database: Pool, secret: string, clock: () => Date) {
+  const routes = Router();
+  routes.use(requireUser(database, secret));
+
+  routes.get("/", async (_request, response) => {
+    response.json({ events: await findUpcomingEvents(database, clock()) });
+  });
+  routes.get("/search", async (request, response) => {
+    response.json({ events: await findUpcomingEvents(database, clock(), request.query) });
+  });
+  routes.post("/", requireAdmin, async (request, response) => {
+    response.status(201).json({ event: await createEvent(database, request.body) });
+  });
+  routes.put("/:id", requireAdmin, async (request, response) => {
+    const event = await updateEvent(database, readId(request.params.id), request.body, clock);
+    response.json({ event });
+  });
+  routes.delete("/:id", requireAdmin, async (request, response) => {
+    await deleteEvent(database, readId(request.params.id), clock());
+    response.sendStatus(204);
+  });
+  routes.post("/:id/add-seats", requireAdmin, async (request, response) => {
+    response.json({ event: await addSeats(database, readId(request.params.id), request.body) });
+  });
+  return routes;
+}
