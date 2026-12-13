@@ -179,3 +179,10 @@ export async function findUpcomingEvents(database: Pool, now: Date, input: Recor
   );
   return rows.map(displayEvent);
 }
+
+export async function listManagedEvents(database: Pool) {
+  const { rows } = await database.query<EventRow>(
+    `SELECT ${eventColumns} FROM event WHERE deleted_at IS NULL ORDER BY starts_at, id`,
+  );
+  return rows.map(displayEvent);
+}

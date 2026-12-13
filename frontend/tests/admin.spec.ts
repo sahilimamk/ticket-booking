@@ -11,7 +11,7 @@ test("an admin can create and edit an event, add seats, and delete it", async ({
   await page.getByLabel("Event code", { exact: true }).fill("OPEN-DAY");
   await page.getByLabel("Event name", { exact: true }).fill("Open Day");
   await page.getByLabel("Venue", { exact: true }).fill("West Hall");
-  await page.getByLabel("Category", { exact: true }).selectOption("conference");
+  await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("conference");
   const startsAt = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 16);
   await page.getByLabel("Start date and time").fill(startsAt);
   await page.getByLabel("Ticket price").fill("100");

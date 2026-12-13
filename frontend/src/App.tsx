@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, type Session, type User } from "./api";
+import { AdminPage } from "./AdminPage";
 import { AuthForm } from "./AuthForm";
 import { BookingsPage } from "./BookingsPage";
 import { EventsPage } from "./EventsPage";
 
-type Page = "events" | "bookings";
+type Page = "events" | "bookings" | "admin";
 
 export function App() {
   const [page, setPage] = useState<Page>("events");
@@ -54,6 +55,8 @@ export function App() {
             <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1">
               <button className="nav-item" aria-current={page === "events" ? "page" : undefined} onClick={() => setPage("events")}>Events</button>
               <button className="nav-item" aria-current={page === "bookings" ? "page" : undefined} onClick={() => setPage("bookings")}>My bookings</button>
+              {user.role === "admin" && <button className="nav-item" aria-current={page === "admin" ? "page" : undefined}
+                onClick={() => setPage("admin")}>Admin</button>}
             </nav>
             <div className="flex min-w-0 items-center gap-3">
               <span className="max-w-40 truncate text-sm text-muted">{user.name}</span>
@@ -67,6 +70,7 @@ export function App() {
         {token && !user && <p role="status">Checking your session…</p>}
         {user && page === "events" && <EventsPage token={token} />}
         {user && page === "bookings" && <BookingsPage token={token} />}
+        {user?.role === "admin" && page === "admin" && <AdminPage token={token} />}
       </main>
     </>
   );
