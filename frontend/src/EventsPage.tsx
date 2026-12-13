@@ -78,6 +78,7 @@ export function EventsPage({ token }: { token: string }) {
   const [events, setEvents] = useState<EventDetails[]>([]);
   const [selected, setSelected] = useState<EventDetails>();
   const [filter, setFilter] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -103,6 +104,7 @@ export function EventsPage({ token }: { token: string }) {
       if (String(value).trim()) params.set(name, String(value).trim());
     }
     setFilter(params.toString());
+    setFilterOpen(false);
     setRefresh((value) => value + 1);
   }
 
@@ -115,26 +117,33 @@ export function EventsPage({ token }: { token: string }) {
         </div>
       </section>
       <section className="mt-9 grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <form className="self-start rounded-2xl border border-line bg-white p-5" onSubmit={applyFilters}>
-          <h2 className="display mb-4 text-2xl">Filters</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            <label>Event name<input name="name" placeholder="e.g. River Jazz" maxLength={120} /></label>
-            <label>Venue<input name="venue" placeholder="Any venue" maxLength={120} /></label>
-            <label>Category<select name="category"><option value="">All categories</option>
-              {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-            </select></label>
-            <label>From date<input type="date" name="dateFrom" /></label>
-            <label>To date<input type="date" name="dateTo" /></label>
-            <div className="grid grid-cols-2 gap-2">
-              <label>Min price<input type="number" name="minPrice" placeholder="₹0" min={0} max={10000000} step="0.01" /></label>
-              <label>Max price<input type="number" name="maxPrice" placeholder="Any" min={0} max={10000000} step="0.01" /></label>
+        <aside className="self-start" aria-label="Event filters">
+          <button className="button secondary lg:hidden!" type="button" aria-controls="event-filters"
+            aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>
+            {filterOpen ? "Hide filters" : "Show filters"}
+          </button>
+          <form id="event-filters" className={`rounded-2xl border border-line bg-white p-5 lg:block ${filterOpen ? "mt-2 block" : "hidden"}`}
+            onSubmit={applyFilters}>
+            <h2 className="display mb-4 text-2xl">Filters</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+              <label>Event name<input name="name" placeholder="e.g. River Jazz" maxLength={120} /></label>
+              <label>Venue<input name="venue" placeholder="Any venue" maxLength={120} /></label>
+              <label>Category<select name="category"><option value="">All categories</option>
+                {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+              </select></label>
+              <label>From date<input type="date" name="dateFrom" /></label>
+              <label>To date<input type="date" name="dateTo" /></label>
+              <div className="grid grid-cols-2 gap-2">
+                <label>Min price<input type="number" name="minPrice" placeholder="₹0" min={0} max={10000000} step="0.01" /></label>
+                <label>Max price<input type="number" name="maxPrice" placeholder="Any" min={0} max={10000000} step="0.01" /></label>
+              </div>
             </div>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button className="button primary">Apply filters</button>
-            <button type="reset" className="button secondary" onClick={() => setFilter("")}>Reset</button>
-          </div>
-        </form>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className="button primary">Apply filters</button>
+              <button type="reset" className="button secondary" onClick={() => setFilter("")}>Reset</button>
+            </div>
+          </form>
+        </aside>
         <div>
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <h2 className="display text-4xl">Upcoming events</h2>
