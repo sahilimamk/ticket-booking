@@ -1,8 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { api, type Session } from "./api";
+import { Modal } from "./Modal";
+import { Feedback, Field } from "./ui";
 
-export function AuthForm({ onSignIn }: { onSignIn: (session: Session) => void }) {
-  const [register, setRegister] = useState(false);
+export type AuthMode = "login" | "register";
+
+export function AuthForm({ mode, onSignIn, onSwitch, onClose }: {
+  mode: AuthMode;
+  onSignIn: (session: Session) => void;
+  onSwitch: (mode: AuthMode) => void;
+  onClose: () => void;
+}) {
+  const register = mode === "register";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -24,29 +33,23 @@ export function AuthForm({ onSignIn }: { onSignIn: (session: Session) => void })
     }
   }
 
-  return (
-    <div className="mx-auto grid max-w-5xl overflow-hidden rounded-3xl border border-line bg-white shadow-sm md:grid-cols-[1.1fr_1fr]">
-      <div className="auth-photo flex min-h-56 flex-col justify-end p-7 text-white sm:p-10">
-        <h1 className="display max-w-sm text-5xl sm:text-6xl">The next good night out.</h1>
-        <p className="mt-4 max-w-xs text-sm text-lavender-100">Book tickets for concerts, theatre, talks and matches.</p>
-      </div>
-      <section className="p-7 sm:p-10" aria-labelledby="account-title">
-        <h2 className="display text-4xl" id="account-title">{register ? "Join Ticket Booking" : "Welcome back"}</h2>
-        <form className="mt-6 grid gap-4" onSubmit={submit}>
-          {register && <label>Name<input name="name" autoComplete="name" required maxLength={100} /></label>}
-          <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-          <label>Password<input name="password" type="password" autoComplete={register ? "new-password" : "current-password"}
-            minLength={register ? 8 : undefined} maxLength={128} required /></label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="button primary w-full" disabled={busy}>
-            {busy ? "Working…" : register ? "Create account" : "Sign in"}
-          </button>
-        </form>
-        <button className="mt-5 text-sm font-semibold text-accent underline underline-offset-4" type="button"
-          disabled={busy} onClick={() => { setRegister(!register); setError(""); }}>
-          {register ? "Sign in instead" : "Create account"}
-        </button>
-      </section>
-    </div>
-  );
+  return <Modal title={register ? "Create your account" : "Sign in"} busy={busy} onClose={onClose}>
+    {error && <Feedback message={error} />}
+    <p className="dialog-intro">{register ? "Book tickets and manage reservations in one place."
+      : "Sign in to see availability and manage your bookings."}</p>
+    <form className="form" onSubmit={submit}>
+      {register && <Field label="Full name"><input name="name" required maxLength={100} autoComplete="name" autoFocus /></Field>}
+      <Field label="Email address"><input type="email" name="email" required maxLength={254} autoComplete="email" autoFocus={!register} /></Field>
+      <Field label="Password"><input type="password" name="password" minLength={register ? 8 : undefined}
+        maxLength={128} autoComplete={register ? "new-password" : "current-password"} required /></Field>
+      <button type="submit" className="button primary" disabled={busy}>
+        {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
+      </button>
+    </form>
+    <p className="mode-switch">{register ? "Already registered?" : "New here?"}{" "}
+      <button type="button" disabled={busy} onClick={() => onSwitch(register ? "login" : "register")}>
+        {register ? "Sign in" : "Create an account"}
+      </button>
+    </p>
+  </Modal>;
 }

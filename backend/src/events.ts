@@ -3,7 +3,7 @@ import { transaction } from "./database.ts";
 import { HttpError } from "./errors.ts";
 import { invalidInput, isoDate, moneyInMinorUnits, requiredText, seatLimit, wholeNumber } from "./validation.ts";
 
-const categories = ["concert", "conference", "sports", "theatre"] as const;
+const categories = ["concert", "conference", "sports", "theatre", "comedy"] as const;
 type Category = typeof categories[number];
 
 type EventRow = {
@@ -29,7 +29,7 @@ function displayEvent(row: EventRow) {
 
 function categoryOf(value: unknown) {
   if (!categories.includes(value as Category)) {
-    throw invalidInput("Choose concert, conference, sports, or theatre.");
+    throw invalidInput("Choose concert, conference, sports, theatre, or comedy.");
   }
   return value as Category;
 }

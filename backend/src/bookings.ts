@@ -23,6 +23,7 @@ type BookingRow = {
   code: string;
   title: string;
   venue: string;
+  category: string;
   starts_at: Date;
   deleted_at: Date | null;
 };
@@ -30,7 +31,7 @@ type BookingRow = {
 const bookingDetails = `
   SELECT b.id, b.event_id, b.user_id, b.ticket_count, b.unit_price_minor,
     b.total_minor, b.booked_at, b.cancelled_at, b.status, e.code, e.title,
-    e.venue, e.starts_at, e.deleted_at
+    e.venue, e.category, e.starts_at, e.deleted_at
   FROM bookings b JOIN event e ON e.id = b.event_id
 `;
 
@@ -57,6 +58,7 @@ function displayBooking(row: BookingRow, now: Date) {
       code: row.code,
       name: row.title,
       venue: row.venue,
+      category: row.category,
       startsAt: row.starts_at.toISOString(),
       deleted: row.deleted_at !== null,
     },

@@ -13,7 +13,7 @@ test("migrations preserve original rows and can run again", async (t) => {
   await database.query("INSERT INTO bookings (user_id, event_id, ticket_count) VALUES (1, 1, 2)");
 
   await Promise.all([migrate(database), migrate(database)]);
-  assert.equal((await database.query("SELECT name FROM migrations")).rowCount, 3);
+  assert.equal((await database.query("SELECT name FROM migrations")).rowCount, 4);
   const { rows } = await database.query(
     `SELECT e.code, e.seats_available, b.ticket_count, b.status, b.total_minor
      FROM event e JOIN bookings b ON b.event_id = e.id`,

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, categories, eventDate, formatPrice, type EventDetails } from "./api";
 import { Modal } from "./Modal";
+import { Empty, Feedback, Field, Icon } from "./ui";
+import { useCurrentTime } from "./useCurrentTime";
 
 type Action =
   | { kind: "form"; event?: EventDetails }
@@ -14,23 +16,22 @@ function localInputDate(timestamp: string) {
 }
 
 function EventFields({ event, startDate }: { event?: EventDetails; startDate: string }) {
-  return (
-    <>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <label>Event code<input name="code" required maxLength={40} defaultValue={event?.code} placeholder="e.g. RIVER-JAZZ" /></label>
-      <label>Category<select name="category" required defaultValue={event?.category ?? "concert"}>
+  return <>
+    <Field label="Event name"><input name="name" required maxLength={120} defaultValue={event?.name} autoFocus /></Field>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Event code"><input name="code" required maxLength={40} defaultValue={event?.code} placeholder="e.g. RIVER-JAZZ" /></Field>
+      <Field label="Category"><select name="category" required defaultValue={event?.category ?? "concert"}>
         {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-      </select></label>
+      </select></Field>
     </div>
-    <label>Event name<input name="name" required maxLength={120} defaultValue={event?.name} /></label>
-    <label>Venue<input name="venue" required maxLength={120} defaultValue={event?.venue} /></label>
-    <label>Start date and time<input type="datetime-local" name="startsAt" required defaultValue={startDate} /></label>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <label>Ticket price<input type="number" name="price" required min={0} max={10000000} step=".01" defaultValue={event?.price} /></label>
-      {!event && <label>Seats available<input type="number" name="seatsAvailable" required min={0} max={1000000000} step={1} /></label>}
+    <Field label="Venue"><input name="venue" required maxLength={120} defaultValue={event?.venue} /></Field>
+    <Field label="Start date and time"><input type="datetime-local" name="startsAt" required defaultValue={startDate} /></Field>
+    <small>Times use your device’s timezone.</small>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Ticket price"><input type="number" name="price" required min={0} max={10000000} step=".01" defaultValue={event?.price} /></Field>
+      {!event && <Field label="Seats available"><input type="number" name="seatsAvailable" required min={0} max={1000000000} step={1} /></Field>}
     </div>
-    </>
-  );
+  </>;
 }
 
 function AdminDialog({ action, token, onClose, onSave }: {
@@ -89,17 +90,17 @@ function AdminDialog({ action, token, onClose, onSave }: {
 
   return (
     <Modal title={title} onClose={onClose} busy={busy}>
-      <form className="grid gap-4" onSubmit={submit}>
+      <form className="form" onSubmit={submit}>
         {action.kind === "form" && <EventFields event={event} startDate={initialDate} />}
         {action.kind === "seats" && <>
-          <p className="text-muted">{action.event.name} currently has {action.event.seatsAvailable} seats available.</p>
-          <label>Seats to add<input type="number" name="seats" required min={1} max={1000000000} step={1} /></label>
+          <p className="dialog-intro">{action.event.name} currently has {action.event.seatsAvailable} seats available.</p>
+          <Field label="Seats to add"><input type="number" name="seats" required min={1} max={1000000000} step={1} autoFocus /></Field>
         </>}
-        {action.kind === "delete" && <p className="text-muted">Remove {action.event.name} from the calendar? Existing bookings will stay in each customer’s history.</p>}
-        {error && <p className="error" role="alert">{error}</p>}
+        {action.kind === "delete" && <p className="dialog-intro">Remove {action.event.name} from the calendar? Existing bookings will stay in each customer’s history.</p>}
+        {error && <Feedback message={error} />}
         <div className="flex flex-wrap justify-end gap-2">
           <button className="button secondary" type="button" disabled={busy} onClick={onClose}>Close</button>
-          <button className={action.kind === "delete" ? "button danger" : "button primary"} disabled={busy}>
+          <button className={action.kind === "delete" ? "button destructive" : "button primary"} disabled={busy}>
             {busy ? "Saving…" : confirm}
           </button>
         </div>
@@ -129,36 +130,41 @@ export function AdminPage({ token }: { token: string }) {
 
   useEffect(() => { void load(); }, [load]);
 
+  const now = useCurrentTime();
+
   return (
-    <section aria-labelledby="admin-title">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 id="admin-title" className="display text-5xl">Manage events</h1>
-          <p className="mt-2 text-muted">Create listings, update event details and make more seats available.</p>
-        </div>
-        <button className="button primary" onClick={() => setAction({ kind: "form" })}>Add event</button>
+    <section className="record-page" aria-labelledby="admin-title">
+      <div className="page-heading action-heading">
+        <div><h1 id="admin-title">Manage events</h1><p>Manage listings, ticket prices, and available seats.</p></div>
+        <button className="button primary" onClick={() => setAction({ kind: "form" })}>
+          <Icon name="plus" size={18} /> Add event
+        </button>
       </div>
-      <div className="mt-6 grid gap-3">
-        {message && <p className="success" role="status">{message}</p>}
-        {error && <p className="error" role="alert">{error}</p>}
-        {loading && <p className="text-muted" role="status">Loading events…</p>}
-        {!loading && !error && !events.length && <p className="empty">No events yet.</p>}
+      {error && <Feedback message={error} retry={() => void load()} />}
+      {loading && <p className="empty" role="status">Loading events…</p>}
+      {!loading && !error && !events.length && <Empty title="No events yet" />}
+      <div className="records">
         {events.map((event) => (
-          <article key={event.id} className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-line bg-white p-5">
-            <div className="min-w-0">
-              <p className="font-mono text-xs uppercase tracking-wide text-muted">{event.code} · {event.category}</p>
-              <h2 className="display mt-1 break-words text-3xl">{event.name}</h2>
-              <p className="mt-2 text-sm text-muted">{event.venue} · {eventDate(event.startsAt)}</p>
-              <p className="mt-1 text-sm">{formatPrice(event.price)} · <span>{event.seatsAvailable} seats left</span></p>
+          <article key={event.id} className="record" aria-label={event.name}>
+            <img src={`/art/${event.category}.webp`} alt="" width="180" height="120" />
+            <div className="record-content">
+              <span className="pill">{event.code}</span>
+              {Date.parse(event.startsAt) <= now && <span className="pill">Started</span>}
+              <h2>{event.name}</h2>
+              <p>{eventDate(event.startsAt)} · {event.venue}</p>
+              <p>{formatPrice(event.price)} per ticket · <span>{event.seatsAvailable} seats left</span></p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button className="button secondary" onClick={() => setAction({ kind: "form", event })}>Edit</button>
+            <div className="record-buttons">
+              <button className="button secondary" onClick={() => setAction({ kind: "form", event })}>Edit event</button>
               <button className="button secondary" onClick={() => setAction({ kind: "seats", event })}>Add seats</button>
-              <button className="button secondary text-red-800!" onClick={() => setAction({ kind: "delete", event })}>Delete</button>
+              <button className="button delete-link" onClick={() => setAction({ kind: "delete", event })}>Delete event</button>
             </div>
           </article>
         ))}
       </div>
+      {message && <div className="notice visible" role="status"><Icon name="check" size={19} />{message}
+        <button type="button" className="icon-btn" aria-label="Dismiss notice" onClick={() => setMessage("")}><Icon name="close" size={16} /></button>
+      </div>}
       {action && <AdminDialog action={action} token={token} onClose={() => setAction(undefined)} onSave={(message) => {
         setAction(undefined);
         setMessage(message);

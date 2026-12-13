@@ -1,4 +1,4 @@
-export const categories = ["concert", "conference", "sports", "theatre"] as const;
+export const categories = ["concert", "sports", "theatre", "conference", "comedy"] as const;
 export type Category = typeof categories[number];
 
 export type User = { id: string; name: string; email: string; role: "customer" | "admin" };
@@ -22,7 +22,7 @@ export type Booking = {
   bookedAt: string;
   status: "confirmed" | "cancelled";
   canCancel: boolean;
-  event: Pick<EventDetails, "id" | "code" | "name" | "venue" | "startsAt"> & { deleted: boolean };
+  event: Pick<EventDetails, "id" | "code" | "name" | "venue" | "category" | "startsAt"> & { deleted: boolean };
 };
 
 export async function api<T>(path: string, options: { token?: string; method?: string; body?: unknown; signal?: AbortSignal } = {}) {
@@ -41,13 +41,20 @@ export async function api<T>(path: string, options: { token?: string; method?: s
   return payload as T;
 }
 
-const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const currency = new Intl.NumberFormat("en-IN", {
+  style: "currency", currency: "INR", trailingZeroDisplay: "stripIfInteger",
+});
 export function formatPrice(amount: number | DecimalPrice) {
   return currency.format(amount);
 }
 
+const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+
 export function eventDate(iso: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  const date = new Date(iso);
+  const year = date.getFullYear() === new Date().getFullYear() ? "" : ` ${date.getFullYear()}`;
+  return `${day.format(date)}${year} · ${time.format(date).toUpperCase()}`;
 }
 
 export function ticketTotal(price: number, count: number) {

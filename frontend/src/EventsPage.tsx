@@ -1,27 +1,85 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { api, categories, eventDate, formatPrice, ticketTotal, type EventDetails } from "./api";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { api, categories, eventDate, formatPrice, ticketTotal, type Category, type EventDetails } from "./api";
 import { Modal } from "./Modal";
+import { sampleEvents } from "./sampleEvents";
+import { Empty, Feedback, Field, Icon } from "./ui";
 import { useCurrentTime } from "./useCurrentTime";
 
-function BookEvent({ event, token, onClose, onBooked }: {
+const labels: Record<Category, string> = {
+  concert: "Concerts", sports: "Sports", theatre: "Theatre", conference: "Conferences", comedy: "Comedy",
+};
+const emptyFilters = { dateFrom: "", dateTo: "", minPrice: "", maxPrice: "" };
+type FilterValues = typeof emptyFilters;
+
+function EventFilters({ filters, apply }: { filters: FilterValues; apply: (value: FilterValues) => void }) {
+  const [error, setError] = useState("");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const next = {
+      dateFrom: String(form.get("dateFrom")), dateTo: String(form.get("dateTo")),
+      minPrice: String(form.get("minPrice")), maxPrice: String(form.get("maxPrice")),
+    };
+    if (next.dateFrom && next.dateTo && next.dateFrom > next.dateTo) {
+      setError("Choose an end date on or after the start date.");
+      return;
+    }
+    if (next.minPrice && next.maxPrice && Number(next.minPrice) > Number(next.maxPrice)) {
+      setError("Choose a maximum price at least as high as the minimum.");
+      return;
+    }
+    apply(next);
+  }
+
+  return <form id="event-filters" className="filter-panel" onSubmit={submit}>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Field label="From date"><input type="date" name="dateFrom" max="9999-12-31" defaultValue={filters.dateFrom} /></Field>
+      <Field label="To date"><input type="date" name="dateTo" max="9999-12-31" defaultValue={filters.dateTo} /></Field>
+      <Field label="Minimum price"><input type="number" name="minPrice" min="0" max="10000000" step=".01" defaultValue={filters.minPrice} /></Field>
+      <Field label="Maximum price"><input type="number" name="maxPrice" min="0" max="10000000" step=".01" defaultValue={filters.maxPrice} /></Field>
+    </div>
+    {error && <Feedback message={error} />}
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <button type="button" className="button secondary" onClick={() => apply(emptyFilters)}>Clear filters</button>
+      <button type="submit" className="button primary">Apply filters</button>
+    </div>
+  </form>;
+}
+
+function eventQuery(text: string, category: Category | "", filters: FilterValues) {
+  const query = new URLSearchParams();
+  if (text) query.set("q", text);
+  if (category) query.set("category", category);
+  if (filters.dateFrom) query.set("dateFrom", new Date(filters.dateFrom + "T00:00:00").toISOString());
+  if (filters.dateTo) query.set("dateTo", new Date(filters.dateTo + "T23:59:59.999").toISOString());
+  if (filters.minPrice) query.set("minPrice", filters.minPrice);
+  if (filters.maxPrice) query.set("maxPrice", filters.maxPrice);
+  return query;
+}
+
+function BookEvent({ event, token, now, onClose, onBooked }: {
   event: EventDetails;
   token: string;
+  now: number;
   onClose: () => void;
-  onBooked: () => void;
+  onBooked: (message: string) => void;
 }) {
   const [tickets, setTickets] = useState("1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const count = Number(tickets);
-  const valid = Number.isInteger(count) && count > 0 && count <= event.seatsAvailable;
+  const available = Date.parse(event.startsAt) > now;
+  const valid = available && Number.isInteger(count) && count > 0 && count <= event.seatsAvailable;
 
   async function book(submission: FormEvent<HTMLFormElement>) {
     submission.preventDefault();
+    if (!valid || busy) return;
     setBusy(true);
     setError("");
     try {
       await api(`/events/${event.id}/book`, { method: "POST", token, body: { tickets: count } });
-      onBooked();
+      onBooked(`${count} ${count === 1 ? "ticket" : "tickets"} reserved for ${event.name}.`);
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -29,65 +87,79 @@ function BookEvent({ event, token, onClose, onBooked }: {
     }
   }
 
-  return (
-    <Modal title={event.name} onClose={onClose} busy={busy}>
-      <p className="text-muted">{event.venue} · {eventDate(event.startsAt)}</p>
-      <form className="mt-5 grid gap-4" onSubmit={book}>
-        <label>Tickets<input type="number" value={tickets} onChange={(change) => setTickets(change.target.value)}
-          min={1} max={event.seatsAvailable} step={1} required /></label>
-        <div className="flex justify-between rounded-xl bg-paper p-4 font-semibold">
-          <span>Total</span><span>{valid ? ticketTotal(event.price, count) : "—"}</span>
+  return <Modal title="Book tickets" onClose={onClose} busy={busy}>
+    {error && <Feedback message={error} />}
+    <form className="form" onSubmit={book}>
+      <div className="summary"><strong>{event.name}</strong><p>{eventDate(event.startsAt)} · {event.venue}</p></div>
+      <div className="checkout-row">
+        <div><label htmlFor="quantity">Quantity</label><p>{available ? `${event.seatsAvailable} available` : "Event started"}</p></div>
+        <div className="quantity">
+          <button type="button" disabled={busy || !available || count <= 1} onClick={() => setTickets(String(count - 1))}
+            aria-label="Remove one ticket">−</button>
+          <input id="quantity" type="number" min={1} max={event.seatsAvailable} step={1} value={tickets} required
+            onChange={(change) => setTickets(change.target.value)} />
+          <button type="button" disabled={busy || !available || count >= event.seatsAvailable} onClick={() => setTickets(String(count + 1))}
+            aria-label="Add one ticket">+</button>
         </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="button primary" disabled={busy || !valid}>{busy ? "Booking…" : "Confirm booking"}</button>
-      </form>
-    </Modal>
-  );
+      </div>
+      <div className="checkout-row amount"><span>Total</span><strong>{valid ? ticketTotal(event.price, count) : "—"}</strong></div>
+      <button type="submit" className="button primary" disabled={busy || !valid}>
+        <Icon name="ticket" size={18} />{busy ? "Booking…" : "Confirm booking"}
+      </button>
+    </form>
+  </Modal>;
 }
 
 function EventCard({ event, now, onBook }: { event: EventDetails; now: number; onBook: () => void }) {
-  const date = new Date(event.startsAt);
-  const started = +date <= now;
+  const started = Date.parse(event.startsAt) <= now;
   const soldOut = event.seatsAvailable === 0;
 
-  return (
-    <article className="grid gap-4 rounded-2xl border border-line bg-white p-5 sm:grid-cols-[auto_1fr_auto] sm:items-center">
-      <div className="grid min-w-16 place-content-center rounded-xl bg-lavender-100 py-2 text-center text-accent" aria-hidden="true">
-        <span className="text-xs font-bold uppercase">{date.toLocaleDateString(undefined, { month: "short" })}</span>
-        <span className="display text-3xl">{date.getDate()}</span>
-      </div>
-      <div className="min-w-0">
-        <div className="mb-1 font-mono text-xs font-medium uppercase tracking-wide text-muted">{event.category} · {event.code}</div>
-        <h3 className="display break-words text-3xl">{event.name}</h3>
-        <p className="mt-1 text-sm text-muted">{event.venue} · {eventDate(event.startsAt)}</p>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 sm:justify-end">
-        <div className="sm:text-right">
-          <p className="font-semibold">{formatPrice(event.price)}</p>
-          <p className="text-xs text-muted">{event.seatsAvailable} {event.seatsAvailable === 1 ? "seat" : "seats"} left</p>
-        </div>
-        <button className="button primary min-w-24" disabled={soldOut || started} onClick={onBook}>
-          {started ? "Started" : soldOut ? "Sold out" : "Book"}
-        </button>
-      </div>
-    </article>
-  );
+  return <article aria-label={event.name} className="event-card">
+    <div className="event-image">
+      <img src={`/art/${event.category}.webp`} alt="" width="840" height="560" />
+      <span className="category">{event.category}</span>
+    </div>
+    <div className="event-copy">
+      <time dateTime={event.startsAt}><Icon name="clock" size={16} />{eventDate(event.startsAt)}</time>
+      <h3>{event.name}</h3>
+      <p><Icon name="pin" size={16} />{event.venue}</p>
+    </div>
+    <div className="event-action">
+      <div><strong>{formatPrice(event.price)}</strong><small>
+        {started ? "Event started" : soldOut ? "Unavailable" : `${event.seatsAvailable} left`}
+      </small></div>
+      <button type="button" className="button primary" disabled={soldOut || started} onClick={onBook}>
+        {started ? "Started" : soldOut ? "Sold out" : "Book tickets"}<Icon name="arrow" size={16} />
+      </button>
+    </div>
+  </article>;
 }
 
-export function EventsPage({ token }: { token: string }) {
+export function EventsPage({ token, onSignIn }: { token: string; onSignIn: () => void }) {
   const [events, setEvents] = useState<EventDetails[]>([]);
   const [selected, setSelected] = useState<EventDetails>();
-  const [filter, setFilter] = useState("");
+  const [text, setText] = useState("");
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<Category | "">("");
+  const [filters, setFilters] = useState(emptyFilters);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [refresh, setRefresh] = useState(0);
   const now = useCurrentTime();
+  const preview = useMemo(() => sampleEvents(new Date()), []);
+  const query = eventQuery(search, category, filters);
+  const path = query.size ? "/events/search?" + query : "/events";
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(text.trim()), 180);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+
+  useEffect(() => {
+    if (!token) return;
     const request = new AbortController();
-    const path = filter ? "/events/search?" + filter : "/events";
     setLoading(true);
     setError("");
     api<{ events: EventDetails[] }>(path, { token, signal: request.signal })
@@ -95,74 +167,79 @@ export function EventsPage({ token }: { token: string }) {
       .catch((error: Error) => { if (!request.signal.aborted) setError(error.message); })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [filter, refresh, token]);
+  }, [path, refresh, token]);
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const params = new URLSearchParams();
-    for (const [name, value] of new FormData(event.currentTarget)) {
-      if (String(value).trim()) params.set(name, String(value).trim());
-    }
-    setFilter(params.toString());
-    setFilterOpen(false);
-    setRefresh((value) => value + 1);
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(""), 5500);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  const from = query.get("dateFrom");
+  const to = query.get("dateTo");
+  const visibleEvents = token ? events : preview.filter((event) =>
+    `${event.name} ${event.venue}`.toLowerCase().includes(search.toLowerCase())
+    && (!category || event.category === category)
+    && (!from || event.startsAt >= from)
+    && (!to || event.startsAt <= to)
+    && (!filters.minPrice || event.price >= Number(filters.minPrice))
+    && (!filters.maxPrice || event.price <= Number(filters.maxPrice)));
+
+  function clearFilters() {
+    setText("");
+    setSearch("");
+    setCategory("");
+    setFilters(emptyFilters);
   }
 
-  return (
-    <>
-      <section className="events-hero flex min-h-64 items-end rounded-3xl px-6 py-9 text-white sm:px-10">
-        <div>
-          <h1 className="display max-w-xl text-5xl sm:text-6xl">Find your next live event.</h1>
-          <p className="mt-3 max-w-lg text-sm text-lavender-100 sm:text-base">Browse upcoming shows, talks and games, and reserve your seats.</p>
+  return <>
+    <section className="hero" aria-labelledby="hero-heading">
+      <div className="hero-content">
+        <p className="hero-label"><span /> Tickets for live events</p>
+        <h1 id="hero-heading">Good nights<br /><em>start here.</em></h1>
+        <p>Find your next concert, game, or night at the theatre.</p>
+        <a href="#events" className="button primary">Find an event <Icon name="arrow" size={18} /></a>
+      </div>
+    </section>
+    <section className="catalog" id="events" aria-labelledby="catalog-heading">
+      <div className="section-top">
+        <div><h2 id="catalog-heading">Upcoming events</h2>
+          {!token && <p>Sample listings. Sign in to see live availability.</p>}
         </div>
-      </section>
-      <section className="mt-9 grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="self-start" aria-label="Event filters">
-          <button className="button secondary lg:hidden!" type="button" aria-controls="event-filters"
-            aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>
-            {filterOpen ? "Hide filters" : "Show filters"}
-          </button>
-          <form id="event-filters" className={`rounded-2xl border border-line bg-white p-5 lg:block ${filterOpen ? "mt-2 block" : "hidden"}`}
-            onSubmit={applyFilters}>
-            <h2 className="display mb-4 text-2xl">Filters</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              <label>Event name<input name="name" placeholder="e.g. River Jazz" maxLength={120} /></label>
-              <label>Venue<input name="venue" placeholder="Any venue" maxLength={120} /></label>
-              <label>Category<select name="category"><option value="">All categories</option>
-                {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-              </select></label>
-              <label>From date<input type="date" name="dateFrom" /></label>
-              <label>To date<input type="date" name="dateTo" /></label>
-              <div className="grid grid-cols-2 gap-2">
-                <label>Min price<input type="number" name="minPrice" placeholder="₹0" min={0} max={10000000} step="0.01" /></label>
-                <label>Max price<input type="number" name="maxPrice" placeholder="Any" min={0} max={10000000} step="0.01" /></label>
-              </div>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button className="button primary">Apply filters</button>
-              <button type="reset" className="button secondary" onClick={() => setFilter("")}>Reset</button>
-            </div>
-          </form>
-        </aside>
-        <div>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-            <h2 className="display text-4xl">Upcoming events</h2>
-            <span className="text-sm text-muted">{events.length} {events.length === 1 ? "event" : "events"}</span>
-          </div>
-          {message && <p className="success mb-4" role="status">{message}</p>}
-          {error && <p className="error" role="alert">{error}</p>}
-          {loading && <p role="status" className="text-muted">Loading events…</p>}
-          {!error && !loading && !events.length && <p className="empty">No events match your filters.</p>}
-          <div className="grid gap-3" aria-busy={loading}>
-            {events.map((event) => <EventCard key={event.id} event={event} now={now} onBook={() => setSelected(event)} />)}
-          </div>
+        {!error && !loading && <span>{visibleEvents.length} {visibleEvents.length === 1 ? "event" : "events"}</span>}
+      </div>
+      <div className="search-bar">
+        <label className="search-field">
+          <Icon name="search" />
+          <input type="search" maxLength={120} value={text} onChange={(event) => setText(event.target.value)}
+            aria-label="Search events or venues" placeholder="Search events or venues" />
+        </label>
+        <button type="button" className="button secondary" aria-controls="event-filters" aria-expanded={filterOpen}
+          onClick={() => setFilterOpen(!filterOpen)}><Icon name="filter" size={18} /> Filters</button>
+      </div>
+      {filterOpen && <EventFilters filters={filters} apply={(value) => { setFilters(value); setFilterOpen(false); }} />}
+      <div className="categories" role="group" aria-label="Event categories">
+        <button type="button" className="chip" aria-pressed={!category} onClick={() => setCategory("")}>All events</button>
+        {categories.map((item) => <button type="button" className="chip" key={item} aria-pressed={category === item}
+          onClick={() => setCategory(category === item ? "" : item)}>{labels[item]}</button>)}
+      </div>
+      {error ? <Feedback message={error} retry={() => setRefresh((value) => value + 1)} />
+        : loading ? <div className="empty" role="status">Loading events…</div>
+        : visibleEvents.length ? <div className="event-grid">
+          {visibleEvents.map((event) => <EventCard key={event.id} event={event} now={now}
+            onBook={() => { if (token) setSelected(event); else onSignIn(); }} />)}
         </div>
-      </section>
-      {selected && <BookEvent event={selected} token={token} onClose={() => setSelected(undefined)} onBooked={() => {
-        setSelected(undefined);
-        setMessage("Your booking is confirmed. You can find it in My bookings.");
-        setRefresh((value) => value + 1);
-      }} />}
-    </>
-  );
+        : <Empty title={query.size ? "No matching events" : "No upcoming events"}>
+          {query.size > 0 && <button type="button" className="button secondary" onClick={clearFilters}>Clear search and filters</button>}
+        </Empty>}
+    </section>
+    {selected && <BookEvent event={selected} token={token} now={now} onClose={() => setSelected(undefined)} onBooked={(notice) => {
+      setSelected(undefined);
+      setMessage(notice);
+      setRefresh((value) => value + 1);
+    }} />}
+    {message && <div className="notice visible" role="status"><Icon name="check" size={19} />{message}
+      <button type="button" className="icon-btn" aria-label="Dismiss notice" onClick={() => setMessage("")}><Icon name="close" size={16} /></button>
+    </div>}
+  </>;
 }

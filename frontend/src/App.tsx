@@ -1,77 +1,120 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { api, type Session, type User } from "./api";
 import { AdminPage } from "./AdminPage";
-import { AuthForm } from "./AuthForm";
+import { AuthForm, type AuthMode } from "./AuthForm";
 import { BookingsPage } from "./BookingsPage";
 import { EventsPage } from "./EventsPage";
+import { Empty, Icon } from "./ui";
 
-type Page = "events" | "bookings" | "admin";
+const pages = {
+  events: { path: "/", label: "Discover" },
+  bookings: { path: "/bookings", label: "My bookings" },
+  admin: { path: "/admin", label: "Manage events" },
+};
+type Page = keyof typeof pages;
+
+function locationPage(): Page {
+  if (window.location.pathname === pages.bookings.path) return "bookings";
+  if (window.location.pathname === pages.admin.path) return "admin";
+  return "events";
+}
 
 export function App() {
-  const [page, setPage] = useState<Page>("events");
+  const [page, setPage] = useState(locationPage);
   const [token, setToken] = useState(() => sessionStorage.getItem("ticket-booking-token") ?? "");
   const [user, setUser] = useState<User>();
+  const [authMode, setAuthMode] = useState<AuthMode>();
+
+  useEffect(() => {
+    function followHistory() { setPage(locationPage()); }
+    window.addEventListener("popstate", followHistory);
+    return () => window.removeEventListener("popstate", followHistory);
+  }, []);
 
   useEffect(() => {
     if (!token || user) return;
-    let active = true;
-    api<{ user: User }>("/auth/me", { token })
-      .then(({ user }) => { if (active) setUser(user); })
+    const request = new AbortController();
+    api<{ user: User }>("/auth/me", { token, signal: request.signal })
+      .then(({ user }) => { if (!request.signal.aborted) setUser(user); })
       .catch(() => {
-        if (!active) return;
+        if (request.signal.aborted) return;
         sessionStorage.removeItem("ticket-booking-token");
         setToken("");
       });
-    return () => { active = false; };
+    return () => request.abort();
   }, [token, user]);
+
+  function go(next: Page) {
+    const path = pages[next].path;
+    if (window.location.pathname !== path || window.location.hash) window.history.pushState(null, "", path);
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function follow(event: MouseEvent<HTMLAnchorElement>, next: Page) {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    go(next);
+  }
 
   function signIn(session: Session) {
     sessionStorage.setItem("ticket-booking-token", session.token);
     setUser(session.user);
     setToken(session.token);
-    setPage("events");
+    setAuthMode(undefined);
   }
 
   function signOut() {
     sessionStorage.removeItem("ticket-booking-token");
     setToken("");
     setUser(undefined);
+    go("events");
   }
 
-  return (
-    <>
-      <header className="border-b border-line bg-white">
-        <div className="shell flex min-h-17 flex-wrap items-center justify-between gap-3 py-3">
-          <div className="flex items-center gap-2 font-bold tracking-tight">
-            <span className="grid size-8 place-items-center rounded-lg bg-accent text-white" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7">
-                <path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z" />
-                <path d="M13 7v2m0 2v2m0 2v2" />
-              </svg>
-            </span>
-            Ticket Booking
-          </div>
-          {user && <>
-            <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1">
-              <button className="nav-item" aria-current={page === "events" ? "page" : undefined} onClick={() => setPage("events")}>Events</button>
-              <button className="nav-item" aria-current={page === "bookings" ? "page" : undefined} onClick={() => setPage("bookings")}>My bookings</button>
-              {user.role === "admin" && <button className="nav-item" aria-current={page === "admin" ? "page" : undefined}
-                onClick={() => setPage("admin")}>Admin</button>}
-            </nav>
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="max-w-40 truncate text-sm text-muted">{user.name}</span>
-              <button className="button secondary" onClick={signOut}>Sign out</button>
-            </div>
-          </>}
-        </div>
-      </header>
-      <main className="shell py-6 sm:py-10">
-        {!token && <AuthForm onSignIn={signIn} />}
-        {token && !user && <p role="status">Checking your session…</p>}
-        {user && page === "events" && <EventsPage token={token} />}
-        {user && page === "bookings" && <BookingsPage token={token} />}
-        {user?.role === "admin" && page === "admin" && <AdminPage token={token} />}
-      </main>
-    </>
-  );
+  const navPages: Page[] = user?.role === "admin" ? ["events", "bookings", "admin"] : ["events", "bookings"];
+
+  return <>
+    <a className="skip" href="#main">Skip to content</a>
+    <header className="masthead"><div className="shell masthead-inner">
+      <div className="brand">
+        <a href="/" onClick={(event) => follow(event, "events")} aria-label="Showline home">
+          <span><Icon name="ticket" size={24} /></span>showline<span className="brand-period">.</span>
+        </a>
+      </div>
+      <nav aria-label="Primary navigation">
+        {navPages.map((item) => (
+          <a key={item} href={pages[item].path} onClick={(event) => follow(event, item)}
+            aria-current={item === page ? "page" : undefined}>{pages[item].label}</a>
+        ))}
+      </nav>
+      <div className="session-controls">
+        {user ? <>
+          <span className="session-name" title={user.name}>{user.name}</span>
+          <button type="button" className="button secondary" onClick={signOut}>Sign out</button>
+        </> : <>
+          <button type="button" className="button plain" onClick={() => setAuthMode("login")}>Sign in</button>
+          <button type="button" className="button primary" onClick={() => setAuthMode("register")}>Create account</button>
+        </>}
+      </div>
+    </div></header>
+    <main className="shell body-main" id="main" tabIndex={-1}>
+      {token && !user ? <p className="empty mt-6" role="status">Checking your session…</p>
+        : page === "events" ? <EventsPage key={user?.id ?? "guest"} token={token} onSignIn={() => setAuthMode("login")} />
+        : !user ? <section className="record-page">
+          <div className="page-heading"><h1>{pages[page].label}</h1></div>
+          <Empty title="Sign in to continue">
+            <button type="button" className="button primary" onClick={() => setAuthMode("login")}>Sign in</button>
+          </Empty>
+        </section>
+        : page === "bookings" ? <BookingsPage token={token} onDiscover={() => go("events")} />
+        : user.role === "admin" ? <AdminPage token={token} />
+        : <section className="record-page">
+          <div className="page-heading"><h1>Manage events</h1></div>
+          <Empty title="Organizer access required" />
+        </section>}
+    </main>
+    <footer><div className="shell footer-inner"><strong>Showline</strong><span>Event times are shown in your local timezone.</span></div></footer>
+    {authMode && <AuthForm key={authMode} mode={authMode} onSignIn={signIn} onSwitch={setAuthMode}
+      onClose={() => setAuthMode(undefined)} />}
+  </>;
 }
