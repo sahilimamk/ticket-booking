@@ -34,6 +34,27 @@ test("login treats unknown accounts and wrong passwords alike", async (t) => {
   assert.deepEqual(wrong, unknown);
 });
 
+test("one-click sign-in uses two distinct, repeatable customer accounts", async (t) => {
+  const { request } = await startTestApp(t);
+  const first = await request<Session>("POST", "/api/auth/sample", { account: 1 });
+  const second = await request<Session>("POST", "/api/auth/sample", { account: 2 });
+  const repeat = await request<Session>("POST", "/api/auth/sample", { account: 1 });
+
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.equal(repeat.status, 200);
+  assert.notEqual(first.body.user.id, second.body.user.id);
+  assert.deepEqual(first.body.user, repeat.body.user);
+  for (const session of [first.body, second.body]) {
+    assert.equal(session.user.role, "customer");
+    const me = await request<Account>("GET", "/api/auth/me", undefined, session.token);
+    assert.deepEqual(me, { status: 200, body: { user: session.user } });
+    assert.equal((await request("GET", "/api/events/manage", undefined, session.token)).status, 403);
+  }
+  assert.equal((await request("POST", "/api/auth/sample", { account: "admin" })).status, 400);
+  assert.equal((await request("POST", "/api/auth/sample", { email: credentials.email })).status, 400);
+});
+
 test("account lookup rejects missing, invalid and expired tokens", async (t) => {
   const { request } = await startTestApp(t);
   const expired = jwt.sign({}, testSecret, {

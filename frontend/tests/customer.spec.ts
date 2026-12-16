@@ -38,11 +38,17 @@ test("a customer can register, filter events, book two seats, and cancel", async
   await expect(jazz.getByText("4 left", { exact: true })).toBeVisible();
 });
 
-test("two customers see shared seat counts without sharing their bookings", async ({ page, site }) => {
-  await register(page, site.url, "Morgan", "morgan@example.test");
+test("one-click customers see shared seat counts without sharing their bookings", async ({ page, site }) => {
+  await page.goto(site.url);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Sample Customer 1", exact: true }).click();
+  await expect(page.getByText("Sample Customer 1", { exact: true })).toBeVisible();
   const viewer = await page.context().newPage();
   await viewer.clock.install();
-  await register(viewer, site.url, "Riley", "riley@example.test");
+  await viewer.goto(site.url);
+  await viewer.getByRole("button", { name: "Sign in", exact: true }).click();
+  await viewer.getByRole("button", { name: "Sample Customer 2", exact: true }).click();
+  await expect(viewer.getByText("Sample Customer 2", { exact: true })).toBeVisible();
   const viewerEvent = viewer.getByRole("article", { name: "River Jazz" });
   await expect(viewerEvent.getByText("4 left", { exact: true })).toBeVisible();
   await viewerEvent.getByRole("button", { name: "Book tickets" }).click();

@@ -34,6 +34,18 @@ export function AuthForm({ mode, onSignIn, onSwitch, onClose }: {
     }
   }
 
+  async function signInAsSampleCustomer(account: 1 | 2) {
+    setBusy(true);
+    setError("");
+    try {
+      onSignIn(await api<Session>("/auth/sample", { method: "POST", body: { account } }));
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <Modal title={register ? "Create your account" : "Sign in"} busy={busy} onClose={onClose}>
     {error && <Feedback message={error} />}
     <p className="dialog-intro">{register ? "Book tickets and manage reservations in one place."
@@ -52,6 +64,13 @@ export function AuthForm({ mode, onSignIn, onSwitch, onClose }: {
         {register ? "Sign in" : "Create an account"}
       </button>
     </p>
+    {!register && <div className="demo-actions">
+      <p>Test live availability with two shared customer accounts.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="button secondary flex-1" disabled={busy} onClick={() => void signInAsSampleCustomer(1)}>Sample Customer 1</button>
+        <button type="button" className="button secondary flex-1" disabled={busy} onClick={() => void signInAsSampleCustomer(2)}>Sample Customer 2</button>
+      </div>
+    </div>}
     {!register && <div className="demo-actions">
       <p>Try the demo</p>
       <div className="flex flex-wrap gap-2">

@@ -10,6 +10,8 @@ Browse sample events as a guest, then sign in for live availability and ticket b
 
 Open **Sign in** and select **Demo guest** to book and cancel sample tickets or **Demo organizer** to manage sample events. Demo changes are stored in the current browser tab.
 
+To test live availability, choose **Sample Customer 1** in one tab and **Sample Customer 2** in another. Book or cancel with either account and watch the available seat count update in both tabs. Each sample account has its own booking history, which is shared with anyone using that same account.
+
 ## Run locally
 
 You’ll need Node.js 24.12 or newer and a running PostgreSQL instance. Run the commands from the repository root.
@@ -62,6 +64,7 @@ Send `Authorization: Bearer <token>` with protected requests. Login returns a to
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | Public | Create a customer with `name`, `email`, and `password` |
 | POST | `/api/auth/login` | Public | Sign in with `email` and `password` |
+| POST | `/api/auth/sample` | Public | Sign in to sample customer `account` 1 or 2 |
 | GET | `/api/auth/me` | Signed in | Get the current user |
 | GET | `/api/events` | Signed in | List upcoming events |
 | GET | `/api/events/search` | Signed in | Filter upcoming events |
@@ -98,7 +101,7 @@ npm run test:e2e
 
 You can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The browser tests start an isolated API against the test database and serve a fresh frontend build.
 
-The verified suite includes 21 backend tests and 5 Chromium journeys. The backend coverage command reported 95.16% line coverage. The tests cover concurrent booking and cancellation, exact start-time boundaries, unique event codes, role checks, migrations, and transaction rollback. See the Git history for the Red, Green, and Refactor commits.
+The suite covers concurrent booking and cancellation, exact start-time boundaries, unique event codes, role checks, migrations, and transaction rollback. The browser tests include a two-tab check for live seat updates with the sample accounts.
 
 ## AI usage
 

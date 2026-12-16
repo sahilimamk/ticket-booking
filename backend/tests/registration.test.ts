@@ -27,5 +27,5 @@ test("registration rejects bad input and duplicates without adding accounts", as
   const duplicates = await Promise.all([signup.email, "ISHA@EXAMPLE.TEST"].map((email) =>
     request("POST", "/api/auth/register", { ...signup, email })));
   assert.deepEqual(duplicates.map(({ status }) => status).sort(), [201, 409]);
-  assert.equal((await database.query('SELECT id FROM "user"')).rowCount, 1);
+  assert.equal((await database.query('SELECT id FROM "user" WHERE sample_slot IS NULL')).rowCount, 1);
 });
