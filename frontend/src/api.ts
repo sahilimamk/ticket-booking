@@ -32,6 +32,7 @@ export async function api<T>(path: string, options: { token?: string; method?: s
   if (demo) return demoRequest(path, options.method ?? "GET", options.body, demo.user) as T;
 
   const response = await fetch("/api" + path, {
+    cache: "no-store",
     method: options.method ?? "GET",
     signal: options.signal,
     headers: {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, categories, eventDate, formatPrice, type Category, type EventDetails } from "./api";
 import { BookEvent } from "./BookEvent";
+import { demoSession } from "./demo";
 import { sampleEvents } from "./sampleEvents";
 import { Empty, Feedback, Field, Icon } from "./ui";
 import { useCurrentTime } from "./useCurrentTime";
@@ -9,6 +10,7 @@ const labels: Record<Category, string> = {
   concert: "Concerts", sports: "Sports", theatre: "Theatre", conference: "Conferences", comedy: "Comedy",
 };
 const emptyFilters = { dateFrom: "", dateTo: "", minPrice: "", maxPrice: "" };
+const availabilityRefreshMs = 5000;
 type FilterValues = typeof emptyFilters;
 
 function EventFilters({ filters, apply }: { filters: FilterValues; apply: (value: FilterValues) => void }) {
@@ -85,7 +87,7 @@ function EventCard({ event, now, onBook }: { event: EventDetails; now: number; o
 
 export function EventsPage({ token, onSignIn }: { token: string; onSignIn: () => void }) {
   const [events, setEvents] = useState<EventDetails[]>([]);
-  const [selected, setSelected] = useState<EventDetails>();
+  const [selectedId, setSelectedId] = useState<string>();
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<Category | "">("");
@@ -99,6 +101,7 @@ export function EventsPage({ token, onSignIn }: { token: string; onSignIn: () =>
   const preview = useMemo(() => sampleEvents(new Date()), []);
   const query = eventQuery(search, category, filters);
   const path = query.size ? "/events/search?" + query : "/events";
+  const selected = events.find((event) => event.id === selectedId);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(text.trim()), 180);
@@ -108,13 +111,42 @@ export function EventsPage({ token, onSignIn }: { token: string; onSignIn: () =>
   useEffect(() => {
     if (!token) return;
     const request = new AbortController();
+    let pending = false;
     setLoading(true);
     setError("");
-    api<{ events: EventDetails[] }>(path, { token, signal: request.signal })
-      .then(({ events }) => { if (!request.signal.aborted) setEvents(events); })
-      .catch((error: Error) => { if (!request.signal.aborted) setError(error.message); })
-      .finally(() => { if (!request.signal.aborted) setLoading(false); });
-    return () => request.abort();
+
+    async function loadEvents(showError: boolean) {
+      if (pending) return;
+      pending = true;
+      try {
+        const { events } = await api<{ events: EventDetails[] }>(path, { token, signal: request.signal });
+        if (request.signal.aborted) return;
+        setEvents(events);
+        setError("");
+      } catch (error) {
+        if (showError && !request.signal.aborted) setError((error as Error).message);
+      } finally {
+        pending = false;
+        if (!request.signal.aborted) setLoading(false);
+      }
+    }
+
+    void loadEvents(true);
+    if (demoSession(token)) return () => request.abort();
+
+    function refreshVisibleEvents() {
+      if (document.visibilityState === "visible") void loadEvents(false);
+    }
+
+    const timer = window.setInterval(refreshVisibleEvents, availabilityRefreshMs);
+    window.addEventListener("focus", refreshVisibleEvents);
+    document.addEventListener("visibilitychange", refreshVisibleEvents);
+    return () => {
+      request.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVisibleEvents);
+      document.removeEventListener("visibilitychange", refreshVisibleEvents);
+    };
   }, [path, refresh, token]);
 
   useEffect(() => {
@@ -175,14 +207,14 @@ export function EventsPage({ token, onSignIn }: { token: string; onSignIn: () =>
         : loading ? <div className="empty" role="status">Loading events…</div>
         : visibleEvents.length ? <div className="event-grid">
           {visibleEvents.map((event) => <EventCard key={event.id} event={event} now={now}
-            onBook={() => { if (token) setSelected(event); else onSignIn(); }} />)}
+            onBook={() => { if (token) setSelectedId(event.id); else onSignIn(); }} />)}
         </div>
         : <Empty title={query.size ? "No matching events" : "No upcoming events"}>
           {query.size > 0 && <button type="button" className="button secondary" onClick={clearFilters}>Clear search and filters</button>}
         </Empty>}
     </section>
-    {selected && <BookEvent event={selected} token={token} now={now} onClose={() => setSelected(undefined)} onBooked={(notice) => {
-      setSelected(undefined);
+    {selected && <BookEvent event={selected} token={token} now={now} onClose={() => setSelectedId(undefined)} onBooked={(notice) => {
+      setSelectedId(undefined);
       setMessage(notice);
       setRefresh((value) => value + 1);
     }} />}
